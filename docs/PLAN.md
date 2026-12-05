@@ -80,7 +80,8 @@ config.example.json, README.md, .gitignore
 ## Risks
 
 - Hyprland 0.57 Lua `order` layer rule syntax.
-- QML `.mjs` import compatibility in Quickshell 0.3.2 (fallback: plain `.js`).
+- Quickshell 0.3.2 QML `.mjs` import compatibility: QJSEngine rejects object/array spread (`...`) in `.mjs`, so `lib/*.mjs` use `Object.assign` and `.slice()` instead.
+- Hyprland 0.57 `hyprctl dispatch` uses Lua `hl.dsp.*` syntax rather than raw dispatcher strings.
 - `ShaderEffectSource` nearest-neighbor sampling (`smooth: false`) for the 96×3 data texture.
 - Avoiding `quickshell:.*` blur rules via namespace `lun-visualizer`.
 

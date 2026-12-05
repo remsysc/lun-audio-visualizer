@@ -48,8 +48,8 @@ void main() {
 
     float p = clamp(floor(uv.x * panels), 0.0, panels - 1.0);
     vec3 tint = sampleTint(p);
-    vec3 col = mix(img, img * (0.55 + tint * 0.9) + tint * 0.06, 0.55);
-    col *= 1.0 + 0.35 * bass * intensity;
+    vec3 col = mix(img, img * (0.45 + tint * 0.85) + tint * 0.08, 0.62);
+    col *= 1.0 + 0.22 * bass * intensity;
 
     vec2 aspect = vec2(resolution.x / max(resolution.y, 1.0), 1.0);
     vec2 delta = (uv - flarePos) * aspect;
@@ -66,6 +66,7 @@ void main() {
     float fromTopPx = fromTopNorm * resolution.y;
 
     if (fromBottomNorm <= 0.38) {
+        col *= mix(1.0, 0.78, smoothstep(0.38, 0.0, fromBottomNorm));
         float barWidthPx = resolution.x / bars;
         float barLocalX = fract(uv.x * bars);
         float hGrid = step(mod(fromBottomPx, 20.0), 1.0);

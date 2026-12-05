@@ -150,7 +150,7 @@ def check_palette_swap() -> None:
     strip_diff = sum(abs(x - y) for x, y in zip(strip_a, strip_b))
     print(f"palette_a=({samples[0][0]} seam={seam_a} strip={strip_a})")
     print(f"palette_b=({samples[1][0]} seam={seam_b} strip={strip_b})")
-    assert strip_diff > 15 and (seam_diff > 0 or strip_diff > 15), f"Palette did not change: seam_diff={seam_diff}, strip_diff={strip_diff}"
+    assert strip_diff > 15, f"Palette did not change: seam_diff={seam_diff}, strip_diff={strip_diff}"
     print(f"PASS palette_swap: seam_diff={seam_diff} strip_diff={strip_diff}")
 
 

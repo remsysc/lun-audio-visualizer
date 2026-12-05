@@ -17,6 +17,7 @@ Item {
     property real lastFrameMs: 0
 
     property string activeImageUrl: ""
+    property string desiredImageUrl: ""
     property bool showingA: true
 
     readonly property var palette: Pal.derivePalette(
@@ -41,7 +42,13 @@ Item {
             return
         }
         const url = path.startsWith("file://") ? path : "file://" + path
+        root.desiredImageUrl = url
         if (url === root.activeImageUrl) {
+            if (root.showingA) {
+                imgB.source = ""
+            } else {
+                imgA.source = ""
+            }
             return
         }
         if (root.showingA) {
@@ -90,7 +97,7 @@ Item {
             opacity: root.showingA ? 1.0 : 0.0
             Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
             onStatusChanged: {
-                if (status === Image.Ready && !root.showingA && source.toString() !== root.activeImageUrl) {
+                if (status === Image.Ready && !root.showingA && source.toString() === root.desiredImageUrl && source.toString() !== root.activeImageUrl) {
                     root.showingA = true
                     root.activeImageUrl = source.toString()
                 }
@@ -106,7 +113,7 @@ Item {
             opacity: root.showingA ? 0.0 : 1.0
             Behavior on opacity { NumberAnimation { duration: 600; easing.type: Easing.InOutQuad } }
             onStatusChanged: {
-                if (status === Image.Ready && root.showingA && source.toString() !== root.activeImageUrl) {
+                if (status === Image.Ready && root.showingA && source.toString() === root.desiredImageUrl && source.toString() !== root.activeImageUrl) {
                     root.showingA = false
                     root.activeImageUrl = source.toString()
                 }
@@ -192,7 +199,6 @@ Item {
         property real panels: root.config.panels
         property real bars: root.barCount
         property real bass: root.spectrum.bass
-        property real energy: root.spectrum.energy
         property real time: root.animTime
         property real intensity: root.config.intensity
         property vector2d flarePos: Qt.vector2d(root.config.flare[0], root.config.flare[1])

@@ -10,7 +10,6 @@ layout(std140, binding = 0) uniform buf {
     float panels;
     float bars;
     float bass;
-    float energy;
     float time;
     float intensity;
     vec2 flarePos;

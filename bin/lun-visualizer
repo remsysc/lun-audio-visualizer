@@ -152,7 +152,7 @@ def cmd_set_image(raw_path: str) -> None:
 
 def cmd_next() -> None:
     cfg = read_config()
-    img_dir = Path(cfg.get("imageDir", "~/Pictures/Wallpapers")).expanduser()
+    img_dir = Path(cfg.get("imageDir") or "~/Pictures/Wallpapers").expanduser()
     images = list_images(img_dir)
     if not images:
         fail(f"no images found in {img_dir}")
@@ -169,7 +169,7 @@ def cmd_next() -> None:
 
 def cmd_pick() -> None:
     cfg = read_config()
-    start_dir = Path(cfg.get("imageDir", "~/Pictures/Wallpapers")).expanduser()
+    start_dir = Path(cfg.get("imageDir") or "~/Pictures/Wallpapers").expanduser()
     cmd = [
         "zenity",
         "--file-selection",

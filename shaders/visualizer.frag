@@ -42,6 +42,47 @@ float sampleSmooth(float xNorm, float row) {
     return mix(sampleData(i0, row), sampleData(i1, row), t);
 }
 
+mat2 rot2(float a) {
+    float c = cos(a);
+    float s = sin(a);
+    return mat2(c, -s, s, c);
+}
+
+vec3 hash33(vec3 p) {
+    p = vec3(
+        dot(p, vec3(127.1, 311.7, 74.7)),
+        dot(p, vec3(269.5, 183.3, 246.1)),
+        dot(p, vec3(113.5, 271.9, 124.6))
+    );
+    return fract(sin(p) * 43758.5453123);
+}
+
+vec2 voronoi3(vec3 x) {
+    vec3 n = floor(x);
+    vec3 f = fract(x);
+    float f1 = 8.0;
+    float f2 = 8.0;
+    for (int k = -1; k <= 1; k++) {
+        for (int j = -1; j <= 1; j++) {
+            for (int i = -1; i <= 1; i++) {
+                vec3 g = vec3(float(i), float(j), float(k));
+                vec3 o = hash33(n + g);
+                vec3 r = g + o - f;
+                float d = dot(r, r);
+                if (d < f1) {
+                    f2 = f1;
+                    f1 = d;
+                } else if (d < f2) {
+                    f2 = d;
+                }
+            }
+        }
+    }
+    float s1 = sqrt(f1);
+    float s2 = sqrt(f2);
+    return vec2(s1, s2 - s1);
+}
+
 void main() {
     vec2 uv = qt_TexCoord0;
     float zoom = 1.0 + 0.02 * bass * intensity;
@@ -64,42 +105,89 @@ void main() {
     vec2 orbCenter = orbPos + vec2(0.004 * sin(time * 0.9), 0.012 * sin(time * 1.3));
     vec2 od = (uv - orbCenter) * aspect;
     float r = length(od);
-    float a = atan(od.y, od.x);
-    float coreR = 0.068 * (1.0 + 0.14 * bass * intensity);
+    float coreR = 0.064 * (1.0 + 0.12 * bass * intensity);
+    float boundR = 0.24;
 
-    if (r < 0.34) {
-        float symAng = abs(a) / 3.14159265;
-        float orbSpec = sampleSmooth(mix(0.04, 0.72, symAng), 0.0);
+    if (r < boundR) {
+        float zMax = sqrt(max(0.0, boundR * boundR - r * r));
+        bool hitCore = r < coreR;
+        float zCore = hitCore ? sqrt(max(0.0, coreR * coreR - r * r)) : -1.0;
+        mat2 ry = rot2(time * 0.35);
+        mat2 rx = rot2(time * 0.22);
 
-        float s1 = fract((a + time * 0.22) / 6.2831853 * 16.0);
-        float tri1 = pow(1.0 - abs(s1 * 2.0 - 1.0), 1.5);
-        float outerR1 = coreR * 0.92 + (0.045 + 0.115 * orbSpec + 0.045 * bass) * tri1 * intensity;
+        vec3 backCol = vec3(0.0);
+        float backAlpha = 0.0;
+        vec3 frontCol = vec3(0.0);
+        float frontAlpha = 0.0;
 
-        float s2 = fract((a - time * 0.31) / 6.2831853 * 26.0);
-        float tri2 = pow(1.0 - abs(s2 * 2.0 - 1.0), 2.1);
-        float outerR2 = coreR * 0.96 + (0.032 + 0.095 * orbSpec + 0.03 * bass) * tri2 * intensity;
+        float dt = (2.0 * zMax) / 36.0;
+        for (int s = 0; s < 36; s++) {
+            float z = zMax - (float(s) + 0.5) * dt;
+            vec3 p = vec3(od.x, od.y, z);
+            vec3 q = p;
+            q.xz = ry * q.xz;
+            q.yz = rx * q.yz;
 
-        float spikeR = max(outerR1, outerR2);
-        float spikeMask = smoothstep(spikeR + 0.006, spikeR - 0.006, r) * smoothstep(coreR * 0.75, coreR * 0.98, r);
-        float ridge = pow(max(tri1, tri2), 4.0);
-        vec3 spikeCol = mix(edgeColor.rgb, vec3(1.0), ridge * 0.42);
-        float outerBloom = exp(-max(0.0, r - spikeR) * 28.0) * 0.55;
-        col = mix(col, spikeCol, clamp(spikeMask * 0.85, 0.0, 1.0));
-        col += edgeColor.rgb * outerBloom * (1.0 - smoothstep(coreR * 0.8, coreR, r)) * 0.65;
+            float rad = length(q);
+            vec3 dir = q / max(rad, 0.0001);
+            float ang = atan(dir.y, dir.x);
+            float spec = sampleSmooth(mix(0.05, 0.78, abs(ang) / 3.14159265), 0.0);
 
-        float coreMask = smoothstep(coreR + 0.004, coreR - 0.004, r);
-        float specHighlight = exp(-length(od - vec2(-0.022, -0.022)) * 32.0) * 0.45;
-        float rimShade = mix(1.0, 0.68, smoothstep(0.0, coreR, r));
-        vec3 coreShaded = orbCoreColor.rgb * rimShade + vec3(1.0) * specHighlight;
-        col = mix(col, coreShaded, coreMask * 0.88);
+            vec2 v1 = voronoi3(dir * 3.6);
+            vec2 v2 = voronoi3(dir * 7.4 + vec3(4.1));
+            float p1 = pow(clamp(1.0 - v1.x * 1.68, 0.0, 1.0), 1.35);
+            float p2 = pow(clamp(1.0 - v2.x * 1.58, 0.0, 1.0), 1.6);
+            float tipR = coreR + (0.055 + 0.145 * spec + 0.065 * bass) * (0.78 * p1 + 0.55 * p2) * intensity;
 
-        float cs = cos(time * 0.25);
-        float sn = sin(time * 0.25);
-        vec2 rd = vec2(od.x * cs - od.y * sn, od.x * sn + od.y * cs);
-        float g1 = abs(fract((rd.x + rd.y) * 26.0) - 0.5);
-        float g2 = abs(fract((rd.x - rd.y) * 26.0) - 0.5);
-        float net = smoothstep(0.37, 0.43, max(g1, g2)) * smoothstep(coreR * 1.18, coreR * 0.85, r);
-        col = mix(col, mix(edgeColor.rgb, vec3(1.0), 0.18), net * 0.88);
+            float inSpike = smoothstep(tipR + 0.002, tipR - 0.003, rad)
+                * smoothstep(coreR * 1.01, coreR * 1.06, rad)
+                * smoothstep(coreR * 0.86, coreR * 1.02, r);
+            float strut = max(smoothstep(0.18, 0.04, v1.y), smoothstep(0.15, 0.04, v2.y) * 0.9);
+            float tipSolid = smoothstep(0.14, 0.36, max(p1, p2));
+            float shardDensity = clamp(inSpike * max(strut, tipSolid) * 1.75, 0.0, 1.0);
+
+            if (shardDensity > 0.08) {
+                float stepA = clamp(shardDensity * 0.92, 0.0, 1.0);
+                float tipGlow = pow(clamp(max(p1, p2), 0.0, 1.0), 3.0) * 0.24;
+                vec3 shardCol = mix(edgeColor.rgb, vec3(1.0), tipGlow);
+
+                if (hitCore && z < zCore) {
+                    backCol += (1.0 - backAlpha) * shardCol * stepA;
+                    backAlpha += (1.0 - backAlpha) * stepA;
+                } else {
+                    frontCol += (1.0 - frontAlpha) * shardCol * stepA;
+                    frontAlpha += (1.0 - frontAlpha) * stepA;
+                }
+            }
+        }
+
+        col = col * (1.0 - backAlpha) + backCol;
+
+        if (hitCore) {
+            float coreMask = smoothstep(coreR + 0.002, coreR - 0.002, r);
+            vec3 n = normalize(vec3(od.x, od.y, zCore));
+            float specHit = pow(max(dot(n, normalize(vec3(-0.35, -0.45, 0.8))), 0.0), 16.0) * 0.55;
+            float rim = mix(1.0, 0.78, smoothstep(0.0, coreR, r));
+            vec3 coreShaded = orbCoreColor.rgb * rim + vec3(1.0) * specHit;
+            col = mix(col, coreShaded, coreMask * 0.88);
+        }
+
+        float cageR = coreR * 1.04;
+        if (r < cageR) {
+            float zCage = sqrt(max(0.0, cageR * cageR - r * r));
+            vec3 cq = vec3(od.x, od.y, zCage);
+            cq.xz = ry * cq.xz;
+            cq.yz = rx * cq.yz;
+            vec3 cdir = normalize(cq);
+            float dA = abs(fract((cq.x / cageR + cq.y / cageR) * 2.4) - 0.5);
+            float dB = abs(fract((cq.x / cageR - cq.y / cageR) * 2.4) - 0.5);
+            float cageLine = smoothstep(0.36, 0.42, max(dA, dB)) * smoothstep(cageR + 0.002, cageR - 0.004, r);
+            col = mix(col, mix(edgeColor.rgb, vec3(1.0), 0.14), cageLine * 0.94);
+        }
+
+        col = col * (1.0 - frontAlpha) + frontCol;
+        float outerBloom = exp(-max(0.0, r - coreR * 1.35) * 18.0) * (0.12 + 0.18 * bass) * intensity;
+        col += edgeColor.rgb * outerBloom * (1.0 - frontAlpha * 0.7);
     }
 
     float px = uv.x * resolution.x;

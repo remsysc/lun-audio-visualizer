@@ -12,12 +12,15 @@ layout(std140, binding = 0) uniform buf {
     float bass;
     float time;
     float intensity;
+    float topOffset;
     vec2 flarePos;
+    vec2 orbPos;
     vec4 edgeColor;
     vec4 barLow;
     vec4 barHigh;
     vec4 gutterColor;
     vec4 flareColor;
+    vec4 orbCoreColor;
 };
 
 layout(binding = 1) uniform sampler2D source;
@@ -58,11 +61,50 @@ void main() {
     float rays = pow(abs(sin(angle * 6.0 + time * 0.3)), 12.0) * exp(-d * 3.0) * bass * 0.6;
     col += flareColor.rgb * (glow + rays) * intensity;
 
+    vec2 orbCenter = orbPos + vec2(0.004 * sin(time * 0.9), 0.012 * sin(time * 1.3));
+    vec2 od = (uv - orbCenter) * aspect;
+    float r = length(od);
+    float a = atan(od.y, od.x);
+    float coreR = 0.068 * (1.0 + 0.14 * bass * intensity);
+
+    if (r < 0.34) {
+        float symAng = abs(a) / 3.14159265;
+        float orbSpec = sampleSmooth(mix(0.04, 0.72, symAng), 0.0);
+
+        float s1 = fract((a + time * 0.22) / 6.2831853 * 16.0);
+        float tri1 = pow(1.0 - abs(s1 * 2.0 - 1.0), 1.5);
+        float outerR1 = coreR * 0.92 + (0.045 + 0.115 * orbSpec + 0.045 * bass) * tri1 * intensity;
+
+        float s2 = fract((a - time * 0.31) / 6.2831853 * 26.0);
+        float tri2 = pow(1.0 - abs(s2 * 2.0 - 1.0), 2.1);
+        float outerR2 = coreR * 0.96 + (0.032 + 0.095 * orbSpec + 0.03 * bass) * tri2 * intensity;
+
+        float spikeR = max(outerR1, outerR2);
+        float spikeMask = smoothstep(spikeR + 0.006, spikeR - 0.006, r) * smoothstep(coreR * 0.75, coreR * 0.98, r);
+        float ridge = pow(max(tri1, tri2), 4.0);
+        vec3 spikeCol = mix(edgeColor.rgb, vec3(1.0), ridge * 0.42);
+        float outerBloom = exp(-max(0.0, r - spikeR) * 28.0) * 0.55;
+        col = mix(col, spikeCol, clamp(spikeMask * 0.85, 0.0, 1.0));
+        col += edgeColor.rgb * outerBloom * (1.0 - smoothstep(coreR * 0.8, coreR, r)) * 0.65;
+
+        float coreMask = smoothstep(coreR + 0.004, coreR - 0.004, r);
+        float specHighlight = exp(-length(od - vec2(-0.022, -0.022)) * 32.0) * 0.45;
+        float rimShade = mix(1.0, 0.68, smoothstep(0.0, coreR, r));
+        vec3 coreShaded = orbCoreColor.rgb * rimShade + vec3(1.0) * specHighlight;
+        col = mix(col, coreShaded, coreMask * 0.88);
+
+        float cs = cos(time * 0.25);
+        float sn = sin(time * 0.25);
+        vec2 rd = vec2(od.x * cs - od.y * sn, od.x * sn + od.y * cs);
+        float g1 = abs(fract((rd.x + rd.y) * 26.0) - 0.5);
+        float g2 = abs(fract((rd.x - rd.y) * 26.0) - 0.5);
+        float net = smoothstep(0.37, 0.43, max(g1, g2)) * smoothstep(coreR * 1.18, coreR * 0.85, r);
+        col = mix(col, mix(edgeColor.rgb, vec3(1.0), 0.18), net * 0.88);
+    }
+
     float px = uv.x * resolution.x;
     float fromBottomNorm = 1.0 - uv.y;
-    float fromTopNorm = uv.y;
     float fromBottomPx = fromBottomNorm * resolution.y;
-    float fromTopPx = fromTopNorm * resolution.y;
 
     if (fromBottomNorm <= 0.38) {
         col *= mix(1.0, 0.78, smoothstep(0.38, 0.0, fromBottomNorm));
@@ -102,10 +144,40 @@ void main() {
         }
     }
 
-    if (fromTopNorm <= 0.04) {
-        float stripH = denseVal * 0.04 * resolution.y;
-        if (fromTopPx <= stripH && mod(fromTopPx, 6.0) < 4.0 && dotCol > 0.5) {
-            col = mix(col, edgeColor.rgb, 0.9);
+    float topLocalPx = uv.y * resolution.y - topOffset;
+    float topLocalNorm = topLocalPx / max(resolution.y, 1.0);
+    if (topLocalPx >= 0.0) {
+        if (topLocalNorm <= 0.18) {
+            col *= mix(1.0, 0.86, smoothstep(0.18, 0.0, topLocalNorm));
+            float topBarIdx = clamp(floor((1.0 - uv.x) * bars), 0.0, bars - 1.0);
+            float topBarLocalX = fract((1.0 - uv.x) * bars);
+            float topVal = sampleData(topBarIdx, 0.0);
+            float topPeak = sampleData(topBarIdx, 1.0);
+            float topBarH = topVal * 0.18 * resolution.y;
+            float topPeakH = topPeak * 0.18 * resolution.y;
+
+            if (topBarLocalX < 0.78) {
+                float topCellMod = mod(topLocalPx, 11.0);
+                if (topLocalPx <= topBarH && topCellMod < 8.0) {
+                    float thFrac = clamp(topLocalPx / max(0.18 * resolution.y, 1.0), 0.0, 1.0);
+                    vec3 topBarCol = mix(barLow.rgb, barHigh.rgb, thFrac);
+                    col = mix(col, topBarCol, 0.68);
+                }
+                if (topPeakH > 2.0 && abs(topLocalPx - topPeakH) <= 1.5) {
+                    col = mix(col, edgeColor.rgb, 0.9);
+                }
+            }
+        }
+
+        if (topLocalNorm <= 0.075) {
+            float topDenseVal = sampleSmooth(1.0 - uv.x, 0.0);
+            float topStripH = topDenseVal * 0.075 * resolution.y;
+            if (topLocalPx <= topStripH && mod(topLocalPx, 6.0) < 4.0 && dotCol > 0.5) {
+                col = mix(col, edgeColor.rgb, 0.92);
+            }
+            if (topStripH > 2.0 && abs(topLocalPx - topStripH) < 3.0) {
+                col += edgeColor.rgb * 0.35 * (1.0 - abs(topLocalPx - topStripH) / 3.0);
+            }
         }
     }
 

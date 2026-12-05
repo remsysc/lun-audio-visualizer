@@ -42,6 +42,8 @@ Stored at `~/.config/lun-visualizer/config.json` and hot-reloaded on save:
 - `geometry`: `"full"` or `{ "x": int, "y": int, "width": int, "height": int }` (minimum 200x200)
 - `panels`: vertical panel count (`1..6`, default `4`)
 - `flare`: `[x, y]` normalized flare origin (`0..1`, default `[0.32, 0.42]`)
+- `orb`: `[x, y]` normalized floating spiky orb center (`0..1`, default `[0.125, 0.42]`)
+- `topOffset`: pixels below screen top to anchor the hanging top visualizer (`0..200`, default `40`)
 - `intensity`: effect multiplier (`0..1.5`, default `1.0`)
 
 ## Why no mouse-drag resize

@@ -11,6 +11,8 @@ describe("normalizeConfig", () => {
         assert.equal(cfg.geometry, "full");
         assert.equal(cfg.panels, 4);
         assert.deepEqual(cfg.flare, [0.32, 0.42]);
+        assert.deepEqual(cfg.orb, [0.125, 0.42]);
+        assert.equal(cfg.topOffset, 40);
         assert.equal(cfg.intensity, 1.0);
     });
 
@@ -33,6 +35,8 @@ describe("normalizeConfig", () => {
             geometry: { x: -50, y: -10, width: 50, height: 100 },
             panels: 99,
             flare: [-0.5, 2.5],
+            orb: [1.5, -0.2],
+            topOffset: 999,
             intensity: 4.0
         });
         assert.equal(cfg.image, "");
@@ -41,6 +45,8 @@ describe("normalizeConfig", () => {
         assert.deepEqual(cfg.geometry, { x: 0, y: 0, width: 200, height: 200 });
         assert.equal(cfg.panels, 6);
         assert.deepEqual(cfg.flare, [0, 1]);
+        assert.deepEqual(cfg.orb, [1, 0]);
+        assert.equal(cfg.topOffset, 200);
         assert.equal(cfg.intensity, 1.5);
     });
 

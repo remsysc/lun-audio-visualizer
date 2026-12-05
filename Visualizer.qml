@@ -30,12 +30,14 @@ Item {
     property color barHighColor: Qt.rgba(palette.barHigh.r, palette.barHigh.g, palette.barHigh.b, 1)
     property color gutterColor: Qt.rgba(palette.gutter.r, palette.gutter.g, palette.gutter.b, 1)
     property color flareColor: Qt.rgba(palette.flare.r, palette.flare.g, palette.flare.b, 1)
+    property color orbCoreColor: Qt.rgba(palette.orbCore.r, palette.orbCore.g, palette.orbCore.b, 1)
 
     Behavior on edgeColor { ColorAnimation { duration: 600 } }
     Behavior on barLowColor { ColorAnimation { duration: 600 } }
     Behavior on barHighColor { ColorAnimation { duration: 600 } }
     Behavior on gutterColor { ColorAnimation { duration: 600 } }
     Behavior on flareColor { ColorAnimation { duration: 600 } }
+    Behavior on orbCoreColor { ColorAnimation { duration: 600 } }
 
     function requestImageLoad(path) {
         if (!path || path.length === 0) {
@@ -201,12 +203,15 @@ Item {
         property real bass: root.spectrum.bass
         property real time: root.animTime
         property real intensity: root.config.intensity
+        property real topOffset: root.config.topOffset
         property vector2d flarePos: Qt.vector2d(root.config.flare[0], root.config.flare[1])
+        property vector2d orbPos: Qt.vector2d(root.config.orb[0], root.config.orb[1])
         property color edgeColor: root.edgeColor
         property color barLow: root.barLowColor
         property color barHigh: root.barHighColor
         property color gutterColor: root.gutterColor
         property color flareColor: root.flareColor
+        property color orbCoreColor: root.orbCoreColor
     }
 
     FrameAnimation {

@@ -5,5 +5,7 @@
   "geometry": "full",
   "panels": 4,
   "flare": [0.32, 0.42],
+  "orb": [0.125, 0.42],
+  "topOffset": 40,
   "intensity": 1.0
 }

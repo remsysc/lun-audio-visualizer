@@ -20,6 +20,7 @@ describe("derivePalette", () => {
         assert.ok(edgeHsl.s >= 0.8);
         assert.equal(pal.tints.length, 5);
         assert.ok(rgbToHsl(pal.gutter).l <= 0.081);
+        assert.ok(rgbToHsl(pal.orbCore).s >= 0.84);
     });
 
     it("synthesizes a distant secondary hue when input is single-hue", () => {
@@ -38,5 +39,6 @@ describe("derivePalette", () => {
         const pal = derivePalette([], 4);
         assert.equal(pal.tints.length, 4);
         assert.ok(rgbToHsl(pal.gutter).l <= 0.08);
+        assert.ok(rgbToHsl(pal.orbCore).s >= 0.7);
     });
 });

@@ -1,5 +1,6 @@
 import QtQuick
 import Quickshell
+import Quickshell.Io
 import "lib/palette.mjs" as Pal
 import "lib/spectrum.mjs" as Spec
 
@@ -13,6 +14,7 @@ Item {
     property var spectrum: Spec.stepSpectrum(null, new Array(96).fill(0), 1 / 60)
     property real animTime: 0
     property real demoPhase: 0
+    property real lastFrameMs: 0
 
     property string activeImageUrl: ""
     property bool showingA: true
@@ -205,6 +207,24 @@ Item {
         running: true
         onTriggered: {
             root.animTime += frameTime
+        }
+    }
+
+    Process {
+        id: cavaProc
+        running: !root.demoMode
+        command: ["cava", "-p", Qt.resolvedUrl("cava.conf").toString().replace(/^file:\/\//, "")]
+        stdout: SplitParser {
+            onRead: data => {
+                const frame = Spec.parseCavaLine(data, root.barCount)
+                if (!frame) {
+                    return
+                }
+                const now = Date.now()
+                const dt = root.lastFrameMs > 0 ? Math.max(0.001, Math.min(0.25, (now - root.lastFrameMs) / 1000)) : 1 / 60
+                root.lastFrameMs = now
+                root.spectrum = Spec.stepSpectrum(root.spectrum, frame, dt)
+            }
         }
     }
 

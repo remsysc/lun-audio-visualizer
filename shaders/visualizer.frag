@@ -91,7 +91,8 @@ void main() {
 
     float p = clamp(floor(uv.x * panels), 0.0, panels - 1.0);
     vec3 tint = sampleTint(p);
-    vec3 col = mix(img, img * (0.45 + tint * 0.85) + tint * 0.08, 0.62);
+    vec3 nextTint = sampleTint(mod(p + 1.0, panels));
+    vec3 col = mix(img, img * (0.42 + tint * 0.92) + tint * 0.08, 0.65);
     col *= 1.0 + 0.22 * bass * intensity;
 
     vec2 aspect = vec2(resolution.x / max(resolution.y, 1.0), 1.0);
@@ -105,7 +106,7 @@ void main() {
     vec2 orbCenter = orbPos + vec2(0.004 * sin(time * 0.9), 0.012 * sin(time * 1.3));
     vec2 od = (uv - orbCenter) * aspect;
     float r = length(od);
-    float coreR = 0.064 * (1.0 + 0.12 * bass * intensity);
+    float coreR = 0.068 * (1.0 + 0.12 * bass * intensity);
     float boundR = 0.24;
 
     if (r < boundR) {
@@ -120,36 +121,38 @@ void main() {
         vec3 frontCol = vec3(0.0);
         float frontAlpha = 0.0;
 
-        float dt = (2.0 * zMax) / 36.0;
-        for (int s = 0; s < 36; s++) {
+        float dt = (2.0 * zMax) / 48.0;
+        for (int s = 0; s < 48; s++) {
             float z = zMax - (float(s) + 0.5) * dt;
-            vec3 p = vec3(od.x, od.y, z);
-            vec3 q = p;
+            vec3 p3 = vec3(od.x, od.y, z);
+            vec3 q = p3;
             q.xz = ry * q.xz;
             q.yz = rx * q.yz;
 
             float rad = length(q);
             vec3 dir = q / max(rad, 0.0001);
             float ang = atan(dir.y, dir.x);
-            float spec = sampleSmooth(mix(0.05, 0.78, abs(ang) / 3.14159265), 0.0);
+            float spec = sampleSmooth(mix(0.05, 0.80, abs(ang) / 3.14159265), 0.0);
 
-            vec2 v1 = voronoi3(dir * 3.6);
-            vec2 v2 = voronoi3(dir * 7.4 + vec3(4.1));
-            float p1 = pow(clamp(1.0 - v1.x * 1.68, 0.0, 1.0), 1.35);
-            float p2 = pow(clamp(1.0 - v2.x * 1.58, 0.0, 1.0), 1.6);
-            float tipR = coreR + (0.055 + 0.145 * spec + 0.065 * bass) * (0.78 * p1 + 0.55 * p2) * intensity;
+            vec2 v1 = voronoi3(dir * 3.8);
+            vec2 v2 = voronoi3(dir * 7.5 + vec3(3.7));
+            float p1 = pow(clamp(1.0 - v1.x * 1.55, 0.0, 1.0), 2.1);
+            float p2 = pow(clamp(1.0 - v2.x * 1.45, 0.0, 1.0), 2.4);
+            float spikeExt = (0.042 + 0.135 * spec + 0.055 * bass) * (0.76 * p1 + 0.52 * p2) * intensity;
+            float surfR = coreR * 1.03 + spikeExt;
 
-            float inSpike = smoothstep(tipR + 0.002, tipR - 0.003, rad)
-                * smoothstep(coreR * 1.01, coreR * 1.06, rad)
-                * smoothstep(coreR * 0.86, coreR * 1.02, r);
-            float strut = max(smoothstep(0.18, 0.04, v1.y), smoothstep(0.15, 0.04, v2.y) * 0.9);
-            float tipSolid = smoothstep(0.14, 0.36, max(p1, p2));
-            float shardDensity = clamp(inSpike * max(strut, tipSolid) * 1.75, 0.0, 1.0);
+            float shellMask = smoothstep(0.017, 0.003, abs(rad - surfR));
 
-            if (shardDensity > 0.08) {
-                float stepA = clamp(shardDensity * 0.92, 0.0, 1.0);
-                float tipGlow = pow(clamp(max(p1, p2), 0.0, 1.0), 3.0) * 0.24;
-                vec3 shardCol = mix(edgeColor.rgb, vec3(1.0), tipGlow);
+            float lat = abs(fract(asin(clamp(dir.y, -1.0, 1.0)) * 2.8) - 0.5);
+            float lon = abs(fract(atan(dir.z, dir.x) * 2.2) - 0.5);
+            float uvWire = smoothstep(0.41, 0.46, max(lat, lon));
+            float vWire = max(smoothstep(0.11, 0.025, v1.y), smoothstep(0.09, 0.02, v2.y) * 0.85);
+            float wire = max(uvWire, vWire);
+            float dens = shellMask * wire;
+
+            if (dens > 0.04) {
+                float stepA = clamp(dens * 0.88, 0.0, 1.0);
+                vec3 shardCol = mix(edgeColor.rgb, vec3(1.0), smoothstep(0.7, 0.95, max(p1, p2)) * 0.16);
 
                 if (hitCore && z < zCore) {
                     backCol += (1.0 - backAlpha) * shardCol * stepA;
@@ -166,10 +169,15 @@ void main() {
         if (hitCore) {
             float coreMask = smoothstep(coreR + 0.002, coreR - 0.002, r);
             vec3 n = normalize(vec3(od.x, od.y, zCore));
-            float specHit = pow(max(dot(n, normalize(vec3(-0.35, -0.45, 0.8))), 0.0), 16.0) * 0.55;
-            float rim = mix(1.0, 0.78, smoothstep(0.0, coreR, r));
-            vec3 coreShaded = orbCoreColor.rgb * rim + vec3(1.0) * specHit;
-            col = mix(col, coreShaded, coreMask * 0.88);
+            vec2 refrUv = clamp(zoomedUv - n.xy * 0.045, 0.0, 1.0);
+            vec3 refrImg = texture(source, refrUv).rgb;
+            float fresnel = pow(1.0 - max(n.z, 0.0), 2.4);
+            float spec1 = pow(max(dot(n, normalize(vec3(-0.32, -0.48, 0.82))), 0.0), 30.0) * 0.85;
+            float spec2 = pow(max(dot(n, normalize(vec3(0.4, 0.35, 0.84))), 0.0), 10.0) * 0.22;
+            vec3 glassCore = mix(refrImg * (0.4 + orbCoreColor.rgb * 1.15), orbCoreColor.rgb, 0.58)
+                + orbCoreColor.rgb * fresnel * 0.45
+                + vec3(1.0) * (spec1 + spec2);
+            col = mix(col, glassCore, coreMask * 0.92);
         }
 
         float cageR = coreR * 1.04;
@@ -179,92 +187,130 @@ void main() {
             cq.xz = ry * cq.xz;
             cq.yz = rx * cq.yz;
             vec3 cdir = normalize(cq);
-            float dA = abs(fract((cq.x / cageR + cq.y / cageR) * 2.4) - 0.5);
-            float dB = abs(fract((cq.x / cageR - cq.y / cageR) * 2.4) - 0.5);
-            float cageLine = smoothstep(0.36, 0.42, max(dA, dB)) * smoothstep(cageR + 0.002, cageR - 0.004, r);
-            col = mix(col, mix(edgeColor.rgb, vec3(1.0), 0.14), cageLine * 0.94);
+            float cLat = abs(fract(asin(clamp(cdir.y, -1.0, 1.0)) * 2.8) - 0.5);
+            float cLon = abs(fract(atan(cdir.z, cdir.x) * 2.2) - 0.5);
+            float dA = abs(fract((cq.x / cageR + cq.y / cageR) * 2.2) - 0.5);
+            float dB = abs(fract((cq.x / cageR - cq.y / cageR) * 2.2) - 0.5);
+            float cageGrid = max(smoothstep(0.40, 0.46, max(cLat, cLon)), smoothstep(0.39, 0.45, max(dA, dB)));
+            float cageLine = cageGrid * smoothstep(cageR + 0.002, cageR - 0.004, r);
+            col = mix(col, mix(edgeColor.rgb, vec3(1.0), 0.10), cageLine * 0.90);
         }
 
         col = col * (1.0 - frontAlpha) + frontCol;
-        float outerBloom = exp(-max(0.0, r - coreR * 1.35) * 18.0) * (0.12 + 0.18 * bass) * intensity;
+        float outerBloom = exp(-max(0.0, r - coreR * 1.35) * 18.0) * (0.10 + 0.16 * bass) * intensity;
         col += edgeColor.rgb * outerBloom * (1.0 - frontAlpha * 0.7);
     }
 
     float px = uv.x * resolution.x;
     float fromBottomNorm = 1.0 - uv.y;
     float fromBottomPx = fromBottomNorm * resolution.y;
+    float barWidthPx = resolution.x / bars;
+    float barLocalX = fract(uv.x * bars);
+    float barIdx = clamp(floor(uv.x * bars), 0.0, bars - 1.0);
+    float val = sampleData(barIdx, 0.0);
+    float peak = sampleData(barIdx, 1.0);
+    float denseVal = sampleSmooth(uv.x, 0.0);
+    vec3 barTint = mix(tint, nextTint, fract(uv.x * panels) * 0.45 + 0.15 * sin(barIdx * 1.7));
 
-    if (fromBottomNorm <= 0.38) {
-        col *= mix(1.0, 0.78, smoothstep(0.38, 0.0, fromBottomNorm));
-        float barWidthPx = resolution.x / bars;
-        float barLocalX = fract(uv.x * bars);
-        float hGrid = step(mod(fromBottomPx, 20.0), 1.0);
+    if (fromBottomNorm <= 0.34) {
+        col *= mix(1.0, 0.80, smoothstep(0.34, 0.0, fromBottomNorm));
+        float hGrid = step(mod(fromBottomPx, 18.0), 1.0);
         float vGrid = step(barLocalX * barWidthPx, 1.0);
         float gridMask = max(hGrid, vGrid);
-        col = mix(col, vec3(1.0), gridMask * 0.07);
+        col = mix(col, mix(vec3(1.0), tint, 0.35), gridMask * 0.10);
 
-        float barIdx = clamp(floor(uv.x * bars), 0.0, bars - 1.0);
-        float val = sampleData(barIdx, 0.0);
-        float peak = sampleData(barIdx, 1.0);
-        float barHeightPx = val * 0.38 * resolution.y;
-        float peakHeightPx = peak * 0.38 * resolution.y;
-
-        if (barLocalX < 0.78) {
-            float cellMod = mod(fromBottomPx, 13.0);
-            if (fromBottomPx <= barHeightPx && cellMod < 10.0) {
-                float hFrac = clamp(fromBottomPx / max(0.38 * resolution.y, 1.0), 0.0, 1.0);
-                vec3 barCol = mix(barLow.rgb, barHigh.rgb, hFrac);
-                col = mix(col, barCol, 0.78);
-            }
-            if (peakHeightPx > 2.0 && abs(fromBottomPx - peakHeightPx) <= 1.5) {
-                col = mix(col, edgeColor.rgb, 0.9);
+        if (fromBottomNorm <= 0.26 && barLocalX < 0.80) {
+            float wideH = val * 0.26 * resolution.y;
+            if (fromBottomPx <= wideH) {
+                vec3 wideCol = mix(barTint, vec3(1.0), 0.30);
+                col = mix(col, wideCol, 0.44);
             }
         }
-    }
 
-    float denseVal = sampleSmooth(uv.x, 0.0);
-    float dotCol = step(mod(px, 4.0), 2.5);
+        if (fromBottomNorm <= 0.17 && barLocalX > 0.18 && barLocalX < 0.66) {
+            float ledVal = val * 0.70 + denseVal * 0.30;
+            float ledH = ledVal * 0.17 * resolution.y;
+            float ledPeakH = peak * 0.17 * resolution.y;
+            if (fromBottomPx <= ledH && mod(fromBottomPx, 7.0) < 4.2) {
+                vec3 ledCol = mix(vec3(1.0), barHigh.rgb, 0.20);
+                col = mix(col, ledCol, 0.90);
+            }
+            if (ledPeakH > 2.0 && abs(fromBottomPx - ledPeakH) <= 1.0) {
+                col = mix(col, mix(edgeColor.rgb, barTint, 0.30), 0.90);
+            }
+        }
 
-    if (fromBottomNorm <= 0.06) {
-        float stripH = denseVal * 0.06 * resolution.y;
-        if (fromBottomPx <= stripH && mod(fromBottomPx, 6.0) < 4.0 && dotCol > 0.5) {
-            col = mix(col, edgeColor.rgb, 0.9);
+        if (fromBottomNorm <= 0.12) {
+            vec3 wireCol = mix(edgeColor.rgb, barTint, 0.28);
+            for (int k = 0; k < 4; k++) {
+                float fk = float(k);
+                float phase = fk * 1.9 + time * (1.2 + fk * 0.25);
+                float n1 = abs(sin(uv.x * (55.0 + fk * 17.0) + phase));
+                float n2 = abs(sin(uv.x * (120.0 + fk * 29.0) - phase * 1.4));
+                float spikeWave = denseVal * (0.45 + 0.55 * pow(n1 * 0.65 + n2 * 0.35, 1.4));
+                float sliceH = clamp(spikeWave, 0.0, 1.0) * (0.075 + fk * 0.015) * resolution.y;
+                if (fromBottomPx <= sliceH + 2.0) {
+                    float vLine = smoothstep(0.86, 0.96, abs(sin((px + fk * 7.0) * 0.38)));
+                    float dLine = smoothstep(0.88, 0.97, abs(sin(px * 0.26 + fromBottomPx * 0.32 + fk * 2.1)));
+                    float ridge = smoothstep(2.0, 0.4, abs(fromBottomPx - sliceH));
+                    float wire = max(ridge, max(vLine, dLine) * 0.72 * step(fromBottomPx, sliceH));
+                    col = mix(col, wireCol, wire * 0.72);
+                    col += wireCol * ridge * 0.20;
+                }
+            }
         }
     }
 
     float topLocalPx = uv.y * resolution.y - topOffset;
     float topLocalNorm = topLocalPx / max(resolution.y, 1.0);
     if (topLocalPx >= 0.0) {
-        if (topLocalNorm <= 0.18) {
-            col *= mix(1.0, 0.86, smoothstep(0.18, 0.0, topLocalNorm));
-            float topBarIdx = clamp(floor((1.0 - uv.x) * bars), 0.0, bars - 1.0);
-            float topBarLocalX = fract((1.0 - uv.x) * bars);
-            float topVal = sampleData(topBarIdx, 0.0);
-            float topPeak = sampleData(topBarIdx, 1.0);
-            float topBarH = topVal * 0.18 * resolution.y;
-            float topPeakH = topPeak * 0.18 * resolution.y;
+        float topBarIdx = clamp(floor((1.0 - uv.x) * bars), 0.0, bars - 1.0);
+        float topBarLocalX = fract((1.0 - uv.x) * bars);
+        float topVal = sampleData(topBarIdx, 0.0);
+        float topPeak = sampleData(topBarIdx, 1.0);
+        float topDenseVal = sampleSmooth(1.0 - uv.x, 0.0);
 
-            if (topBarLocalX < 0.78) {
-                float topCellMod = mod(topLocalPx, 11.0);
-                if (topLocalPx <= topBarH && topCellMod < 8.0) {
-                    float thFrac = clamp(topLocalPx / max(0.18 * resolution.y, 1.0), 0.0, 1.0);
-                    vec3 topBarCol = mix(barLow.rgb, barHigh.rgb, thFrac);
-                    col = mix(col, topBarCol, 0.68);
-                }
-                if (topPeakH > 2.0 && abs(topLocalPx - topPeakH) <= 1.5) {
-                    col = mix(col, edgeColor.rgb, 0.9);
+        if (topLocalNorm <= 0.13) {
+            col *= mix(1.0, 0.86, smoothstep(0.13, 0.0, topLocalNorm));
+            if (topBarLocalX < 0.80) {
+                float topWideH = topVal * 0.13 * resolution.y;
+                if (topLocalPx <= topWideH) {
+                    vec3 topWideCol = mix(barTint, vec3(1.0), 0.25);
+                    col = mix(col, topWideCol, 0.36);
                 }
             }
         }
 
-        if (topLocalNorm <= 0.075) {
-            float topDenseVal = sampleSmooth(1.0 - uv.x, 0.0);
-            float topStripH = topDenseVal * 0.075 * resolution.y;
-            if (topLocalPx <= topStripH && mod(topLocalPx, 6.0) < 4.0 && dotCol > 0.5) {
-                col = mix(col, edgeColor.rgb, 0.92);
+        if (topLocalNorm <= 0.11 && topBarLocalX > 0.18 && topBarLocalX < 0.66) {
+            float topLedVal = topVal * 0.70 + topDenseVal * 0.30;
+            float topLedH = topLedVal * 0.11 * resolution.y;
+            float topLedPeakH = topPeak * 0.11 * resolution.y;
+            if (topLocalPx <= topLedH && mod(topLocalPx, 7.0) < 4.2) {
+                vec3 topLedCol = mix(vec3(1.0), barHigh.rgb, 0.20);
+                col = mix(col, topLedCol, 0.88);
             }
-            if (topStripH > 2.0 && abs(topLocalPx - topStripH) < 3.0) {
-                col += edgeColor.rgb * 0.35 * (1.0 - abs(topLocalPx - topStripH) / 3.0);
+            if (topLedPeakH > 2.0 && abs(topLocalPx - topLedPeakH) <= 1.0) {
+                col = mix(col, mix(edgeColor.rgb, barTint, 0.30), 0.88);
+            }
+        }
+
+        if (topLocalNorm <= 0.09) {
+            vec3 topWireCol = mix(edgeColor.rgb, barTint, 0.28);
+            for (int k = 0; k < 4; k++) {
+                float fk = float(k);
+                float phase = fk * 1.9 + time * (1.2 + fk * 0.25);
+                float n1 = abs(sin((1.0 - uv.x) * (55.0 + fk * 17.0) + phase));
+                float n2 = abs(sin((1.0 - uv.x) * (120.0 + fk * 29.0) - phase * 1.4));
+                float spikeWave = topDenseVal * (0.45 + 0.55 * pow(n1 * 0.65 + n2 * 0.35, 1.4));
+                float sliceH = clamp(spikeWave, 0.0, 1.0) * (0.055 + fk * 0.011) * resolution.y;
+                if (topLocalPx <= sliceH + 2.0) {
+                    float vLine = smoothstep(0.86, 0.96, abs(sin((px + fk * 7.0) * 0.38)));
+                    float dLine = smoothstep(0.88, 0.97, abs(sin(px * 0.26 + topLocalPx * 0.32 + fk * 2.1)));
+                    float ridge = smoothstep(2.0, 0.4, abs(topLocalPx - sliceH));
+                    float wire = max(ridge, max(vLine, dLine) * 0.72 * step(topLocalPx, sliceH));
+                    col = mix(col, topWireCol, wire * 0.72);
+                    col += topWireCol * ridge * 0.20;
+                }
             }
         }
     }

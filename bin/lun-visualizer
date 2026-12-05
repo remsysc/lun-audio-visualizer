@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+ALLOWED_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".bmp"}
+GEOM_RE = re.compile(r"^(\d+)x(\d+)\+(\d+)\+(\d+)$")
+
+
+def config_path() -> Path:
+    xdg = os.environ.get("XDG_CONFIG_HOME")
+    base = Path(xdg) if xdg else Path.home() / ".config"
+    return base / "lun-visualizer" / "config.json"
+
+
+def fail(msg: str) -> None:
+    print(f"error: {msg}", file=sys.stderr)
+    sys.exit(1)
+
+
+def read_config() -> dict:
+    path = config_path()
+    if not path.exists():
+        init_config()
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        fail(f"failed to read config at {path}: {exc}")
+    return {}
+
+
+def write_config_in_place(data: dict) -> None:
+    path = config_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = json.dumps(data, indent=2) + "\n"
+    mode = "r+" if path.exists() else "w"
+    with open(path, mode, encoding="utf-8") as fh:
+        fh.seek(0)
+        fh.write(payload)
+        fh.truncate()
+
+
+def list_images(image_dir: Path) -> list[Path]:
+    if not image_dir.is_dir():
+        return []
+    files = [
+        p for p in image_dir.iterdir()
+        if p.is_file() and p.suffix.lower() in ALLOWED_EXTS
+    ]
+    return sorted(files, key=lambda p: p.name.lower())
+
+
+def detect_default_image(image_dir: Path) -> str:
+    ii_cfg = Path.home() / ".config" / "illogical-impulse" / "config.json"
+    if ii_cfg.is_file():
+        try:
+            parsed = json.loads(ii_cfg.read_text(encoding="utf-8"))
+            wp = parsed.get("background", {}).get("wallpaperPath", "")
+            if isinstance(wp, str) and wp:
+                wp_path = Path(wp).expanduser()
+                if wp_path.is_file() and wp_path.suffix.lower() in ALLOWED_EXTS:
+                    return str(wp_path.resolve())
+        except (OSError, json.JSONDecodeError):
+            pass
+    images = list_images(image_dir)
+    if images:
+        return str(images[0].resolve())
+    return ""
+
+
+def init_config() -> None:
+    path = config_path()
+    if path.exists():
+        return
+    example = json.loads((ROOT / "config.example.json").read_text(encoding="utf-8"))
+    img_dir = Path(example.get("imageDir", "~/Pictures/Wallpapers")).expanduser()
+    example["imageDir"] = str(img_dir)
+    example["image"] = detect_default_image(img_dir)
+    write_config_in_place(example)
+
+
+def running_instances() -> list[dict]:
+    res = subprocess.run(
+        ["qs", "list", "-p", str(ROOT), "-j"],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        return []
+    try:
+        data = json.loads(res.stdout)
+        return data if isinstance(data, list) else []
+    except json.JSONDecodeError:
+        return []
+
+
+def cmd_start() -> None:
+    if not config_path().exists():
+        init_config()
+    if running_instances():
+        print("lun-visualizer is already running")
+        return
+    res = subprocess.run(["qs", "-p", str(ROOT), "-n", "-d"], capture_output=True, text=True)
+    if res.returncode != 0:
+        fail(res.stderr.strip() or "failed to start quickshell instance")
+    print("started lun-visualizer")
+
+
+def cmd_stop() -> None:
+    if not running_instances():
+        print("lun-visualizer is not running")
+        return
+    res = subprocess.run(["qs", "kill", "-p", str(ROOT)], capture_output=True, text=True)
+    if res.returncode != 0:
+        fail(res.stderr.strip() or "failed to stop quickshell instance")
+    print("stopped lun-visualizer")
+
+
+def cmd_status() -> None:
+    instances = running_instances()
+    if not instances:
+        print("stopped")
+        return
+    inst = instances[0]
+    print(f"running (id={inst.get('id', '?')}, pid={inst.get('pid', '?')})")
+
+
+def cmd_toggle() -> None:
+    if running_instances():
+        cmd_stop()
+    else:
+        cmd_start()
+
+
+def cmd_set_image(raw_path: str) -> None:
+    p = Path(raw_path).expanduser()
+    if not p.exists() or not p.is_file():
+        fail(f"image file does not exist: {raw_path}")
+    if p.suffix.lower() not in ALLOWED_EXTS:
+        fail(f"unsupported image extension '{p.suffix}'; expected one of {sorted(ALLOWED_EXTS)}")
+    resolved = str(p.resolve())
+    cfg = read_config()
+    cfg["image"] = resolved
+    write_config_in_place(cfg)
+    print(resolved)
+
+
+def cmd_next() -> None:
+    cfg = read_config()
+    img_dir = Path(cfg.get("imageDir", "~/Pictures/Wallpapers")).expanduser()
+    images = list_images(img_dir)
+    if not images:
+        fail(f"no images found in {img_dir}")
+    current = cfg.get("image", "")
+    resolved_list = [str(p.resolve()) for p in images]
+    if current in resolved_list:
+        idx = (resolved_list.index(current) + 1) % len(resolved_list)
+    else:
+        idx = 0
+    cfg["image"] = resolved_list[idx]
+    write_config_in_place(cfg)
+    print(cfg["image"])
+
+
+def cmd_pick() -> None:
+    cfg = read_config()
+    start_dir = Path(cfg.get("imageDir", "~/Pictures/Wallpapers")).expanduser()
+    cmd = [
+        "zenity",
+        "--file-selection",
+        "--title=Select Visualizer Image",
+        "--file-filter=Images | *.png *.jpg *.jpeg *.webp *.bmp",
+    ]
+    if start_dir.is_dir():
+        cmd.append(f"--filename={start_dir}/")
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        return
+    chosen = res.stdout.strip()
+    if not chosen:
+        return
+    cmd_set_image(chosen)
+
+
+def cmd_geometry(spec: str) -> None:
+    cfg = read_config()
+    if spec == "full":
+        cfg["geometry"] = "full"
+        write_config_in_place(cfg)
+        print("geometry=full")
+        return
+    m = GEOM_RE.match(spec)
+    if not m:
+        fail(f"invalid geometry '{spec}'; expected 'full' or WxH+X+Y (e.g. 1280x720+100+100)")
+    w, h, x, y = (int(v) for v in m.groups())
+    if w < 200 or h < 200:
+        fail(f"width and height must be at least 200 (got {w}x{h})")
+    cfg["geometry"] = {"x": x, "y": y, "width": w, "height": h}
+    write_config_in_place(cfg)
+    print(f"geometry={w}x{h}+{x}+{y}")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(
+        prog="lun-visualizer",
+        description="Control the lun-audio-visualizer Quickshell overlay.",
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+    sub.add_parser("start", help="Start the visualizer on the configured monitor")
+    sub.add_parser("stop", help="Stop the running visualizer")
+    sub.add_parser("toggle", help="Toggle the visualizer on or off")
+    sub.add_parser("status", help="Show whether the visualizer is running")
+    sub.add_parser("init-config", help="Create default config.json if missing")
+    p_set = sub.add_parser("set-image", help="Set the background anime image")
+    p_set.add_argument("path", help="Path to an image (.png, .jpg, .jpeg, .webp, .bmp)")
+    sub.add_parser("next", help="Cycle to the next image in imageDir")
+    sub.add_parser("pick", help="Open a file picker dialog to choose an image")
+    p_geom = sub.add_parser("geometry", help="Set window geometry to 'full' or WxH+X+Y")
+    p_geom.add_argument("spec", help="'full' or WxH+X+Y")
+
+    args = parser.parse_args()
+    if args.command == "start":
+        cmd_start()
+    elif args.command == "stop":
+        cmd_stop()
+    elif args.command == "toggle":
+        cmd_toggle()
+    elif args.command == "status":
+        cmd_status()
+    elif args.command == "init-config":
+        init_config()
+    elif args.command == "set-image":
+        cmd_set_image(args.path)
+    elif args.command == "next":
+        cmd_next()
+    elif args.command == "pick":
+        cmd_pick()
+    elif args.command == "geometry":
+        cmd_geometry(args.spec)
+
+
+if __name__ == "__main__":
+    main()

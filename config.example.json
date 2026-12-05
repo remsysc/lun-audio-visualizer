@@ -1,0 +1,9 @@
+{
+  "image": "",
+  "imageDir": "~/Pictures/Wallpapers",
+  "screen": "HDMI-A-1",
+  "geometry": "full",
+  "panels": 4,
+  "flare": [0.32, 0.42],
+  "intensity": 1.0
+}

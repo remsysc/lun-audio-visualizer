@@ -46,7 +46,7 @@ EOF
 
 RULES_BLOCK=$(cat <<'EOF'
 -- >>> lun-visualizer
-hl.layer_rule({ match = { namespace = "lun-visualizer" }, order = 1 })
+hl.layer_rule({ match = { namespace = "lun-visualizer" }, order = -1 })
 -- <<< lun-visualizer
 EOF
 )

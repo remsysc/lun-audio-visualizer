@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Check shell script syntax
+        run: |
+          bash -n scripts/install.sh
+          bash -n scripts/build-shaders.sh
+
+      - name: Validate JSON config and VERSION
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          from pathlib import Path
+
+          for name in ("config.example.json", "config.schema.json"):
+              json.loads(Path(name).read_text(encoding="utf-8"))
+
+          ver = Path("VERSION").read_text(encoding="utf-8").strip()
+          assert re.match(r"^\d+\.\d+\.\d+$", ver), f"invalid VERSION: {ver!r}"
+          print(f"validated config JSON and VERSION={ver}")
+          PY
+
+      - name: Run Node unit tests
+        run: node --test tests/*.test.mjs
+
+      - name: Run Python CLI and versioning tests
+        run: python3 -m unittest discover -s tests -v

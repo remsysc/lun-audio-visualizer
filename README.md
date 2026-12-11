@@ -1,58 +1,66 @@
 # lun-audio-visualizer
 
-A toggleable, image-driven audio visualizer for Hyprland + Quickshell that runs on your second monitor (`HDMI-A-1`), always renders beneath application windows, and derives its entire color palette from the active anime image.
+`lun-audio-visualizer` is a Wayland desktop audio visualizer built with Quickshell, QtQuick shaders, and CAVA. It renders on the wlr-layer-shell `bottom` layer beneath application windows and derives its color palette from the active background image. Every visual module is optional and hot-reloads from `~/.config/lun-visualizer/config.json`.
 
-## Install
+## Requirements
+
+Required tools:
+- Quickshell (`qs`)
+- CAVA (`cava`)
+- Python 3 (`python3`)
+
+Optional tools:
+- `zenity` for the GUI image picker (`lun-visualizer pick`)
+- `hyprctl` for Hyprland layer rules and the cursor-following chibi module
+- Qt 6 `qsb` (`/usr/lib/qt6/bin/qsb`) if you edit and rebuild shaders
+
+## Quick install
+
+Run the installer script from the repository root:
 
 ```bash
 ./scripts/install.sh
-hyprctl reload
 ```
 
-This symlinks `~/.local/bin/lun-visualizer`, initializes `~/.config/lun-visualizer/config.json`, adds keybinds to `~/.config/hypr/custom/keybinds.lua`, and adds the layer ordering rule to `~/.config/hypr/custom/rules.lua`.
+The installer checks required commands, links `~/.local/bin/lun-visualizer`, and creates `~/.config/lun-visualizer/config.json` with schema version 2. Pass `--hypr-conf` to write keybinds and layer rules into `~/.config/hypr/hyprland.conf`, `--hypr-lua` for `hypr/custom/*.lua`, or `--no-hypr` to skip compositor edits.
 
-## Keybinds
-
-- `SUPER + F9`: toggle the visualizer on or off
-- `SUPER + SHIFT + F9`: open a file picker to swap the anime image
-- `SUPER + CTRL + F9`: cycle to the next image in `imageDir`
-
-## CLI
+Start the visualizer:
 
 ```bash
 lun-visualizer start
-lun-visualizer stop
-lun-visualizer toggle
-lun-visualizer status
-lun-visualizer init-config
-lun-visualizer set-image /path/to/image.png
-lun-visualizer next
-lun-visualizer pick
-lun-visualizer geometry full
-lun-visualizer geometry 1280x720+100+100
 ```
 
-## Configuration
+## Optional modules
 
-Stored at `~/.config/lun-visualizer/config.json` and hot-reloaded on save:
+Every visual element can be enabled or disabled in `config.json` or through `lun-visualizer module`:
 
-- `image`: absolute path to the current background image
-- `imageDir`: directory scanned by `next` and `pick` (default `~/Pictures/Wallpapers`)
-- `screen`: target monitor name (default `HDMI-A-1`)
-- `geometry`: `"full"` or `{ "x": int, "y": int, "width": int, "height": int }` (minimum 200x200)
-- `panels`: vertical panel count (`1..6`, default `4`)
-- `flare`: `[x, y]` normalized flare origin (`0..1`, default `[0.32, 0.42]`)
-- `orb`: `[x, y]` normalized floating spiky orb center (`0..1`, default `[0.125, 0.42]`)
-- `topOffset`: pixels below screen top to anchor the hanging top visualizer (`0..200`, default `40`)
-- `intensity`: effect multiplier (`0..1.5`, default `1.0`)
+| Module | Config key | CLI name | Default | Description |
+| --- | --- | --- | --- | --- |
+| Flare | `modules.flare` | `flare` | On | Audio-reactive sky flare (`sun`, `oshi-no-ko`, `your-name`, `both`, `tiamat`) |
+| Orb | `modules.orb` | `orb` | On | Floating 3D orb (`wireframe`, `soul-evans`, `witch-soul`, `kishin-egg`) |
+| Particles | `modules.particles` | `particles` | On | Drifting foreground or sky particles (`shards`, `mini-souls`, `ofuda`, `petals`) |
+| Bottom bars | `modules.bottomBars` | `bottom-bars` | On | Bottom frequency bars, LED segments, and wireframe waves |
+| Top bars | `modules.topBars` | `top-bars` | On | Mirrored top frequency bars anchored at `layout.topOffset` |
+| Music card | `modules.musicCard` | `music-card` | On | Interactive MPRIS track card with synced LRCLIB lyrics |
+| Chibi follower | `modules.chibi` | `chibi` | Off | Cursor-following desktop overlay across monitors (Hyprland only) |
 
-## Why no mouse-drag resize
+Toggle any module live without restarting:
 
-The visualizer renders on a wlr-layer-shell `bottom` surface so Hyprland guarantees it always stays underneath normal tiled and floating windows. Layer-shell surfaces cannot be mouse-dragged or resized by the window manager; use `lun-visualizer geometry WxH+X+Y` or edit `config.json` to resize it live.
+```bash
+lun-visualizer module orb off
+lun-visualizer module flare off
+lun-visualizer module chibi on
+```
 
-## Deferred (v1)
+## Documentation
 
-- One image per panel
-- Pausing while a fullscreen app covers the monitor
-- Particles
-- Drag-and-drop image swapping
+- [Getting started](docs/getting-started.md) walks through first-time setup and verification.
+- [Configuration reference](docs/configuration.md) lists every `config.json` field, range, default, and v1 migration rule.
+- [CLI reference](docs/cli-reference.md) documents every `lun-visualizer` subcommand and argument.
+- [Customization guide](docs/customization.md) gives recipes for minimal layouts, multi-monitor setups, Hyprland keybinds, and shader rebuilds.
+- [Versioning and releases](docs/versioning.md) explains SemVer, `configVersion`, and `scripts/bump-version.py`.
+- [Changelog](CHANGELOG.md) records released changes.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import "lib/config.mjs" as Cfg
 import "lib/palette.mjs" as Pal
 import "lib/spectrum.mjs" as Spec
 
@@ -14,29 +15,8 @@ Item {
             ? root.systemWallpaperPath
             : root.config.wallpaper.image
     )
-    readonly property real flareModeValue: (
-        !root.config.modules.flare.enabled ? -1.0 :
-        root.config.modules.flare.style === "oshi-no-ko" ? 1.0 :
-        root.config.modules.flare.style === "your-name" ? 2.0 :
-        root.config.modules.flare.style === "both" ? 3.0 :
-        root.config.modules.flare.style === "tiamat" ? 4.0 : 0.0
-    )
-    readonly property real orbModeValue: (
-        !root.config.modules.orb.enabled ? -1.0 :
-        root.config.modules.orb.style === "soul-evans" ? 1.0 :
-        root.config.modules.orb.style === "witch-soul" ? 2.0 :
-        root.config.modules.orb.style === "kishin-egg" ? 3.0 : 0.0
-    )
-    readonly property real particleModeValue: (
-        !root.config.modules.particles.enabled ? -1.0 :
-        root.config.modules.particles.style === "mini-souls" ? 1.0 :
-        root.config.modules.particles.style === "ofuda" ? 2.0 :
-        root.config.modules.particles.style === "petals" ? 3.0 : 0.0
-    )
-    readonly property bool needsSkyMask: (
-        (root.config.modules.flare.enabled && root.config.modules.flare.style === "tiamat") ||
-        (root.config.modules.particles.enabled && root.config.modules.particles.style !== "shards")
-    )
+    readonly property var renderState: Cfg.deriveRenderState(root.config)
+    readonly property bool needsSkyMask: root.renderState.needsSkyMask
     readonly property var cardHitTarget: musicCardLoader.item ? musicCardLoader.item.cardHitTarget : null
     readonly property int barCount: 96
     readonly property bool demoMode: Quickshell.env("LV_DEMO") === "1"
@@ -283,11 +263,11 @@ Item {
         property real time: root.animTime
         property real intensity: root.config.layout.intensity
         property real topOffset: root.config.layout.topOffset
-        property real flareMode: root.flareModeValue
-        property real orbMode: root.orbModeValue
-        property real particleMode: root.particleModeValue
-        property real bottomBarsEnabled: root.config.modules.bottomBars.enabled ? 1.0 : 0.0
-        property real topBarsEnabled: root.config.modules.topBars.enabled ? 1.0 : 0.0
+        property real flareMode: root.renderState.flareMode
+        property real orbMode: root.renderState.orbMode
+        property real particleMode: root.renderState.particleMode
+        property real bottomBarsEnabled: root.renderState.bottomBarsEnabled
+        property real topBarsEnabled: root.renderState.topBarsEnabled
         property vector2d flarePos: Qt.vector2d(root.config.modules.flare.position[0], root.config.modules.flare.position[1])
         property vector2d orbPos: Qt.vector2d(root.config.modules.orb.position[0], root.config.modules.orb.position[1])
         property color edgeColor: root.edgeColor

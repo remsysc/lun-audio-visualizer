@@ -1,0 +1,204 @@
+{
+  "title": "lun-audio-visualizer configuration",
+  "description": "Configuration file for lun-audio-visualizer (schema version 2).",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional path to this JSON Schema."
+    },
+    "configVersion": {
+      "type": "integer",
+      "const": 2,
+      "default": 2,
+      "description": "Configuration schema version."
+    },
+    "screen": {
+      "type": "string",
+      "minLength": 1,
+      "default": "auto",
+      "description": "Target monitor: auto (first monitor), all (every monitor), or a Wayland output name such as HDMI-A-1."
+    },
+    "geometry": {
+      "description": "Window placement: full for fullscreen or a fixed rectangle (minimum 200x200).",
+      "default": "full",
+      "oneOf": [
+        { "const": "full" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["x", "y", "width", "height"],
+          "properties": {
+            "x": { "type": "integer", "minimum": 0 },
+            "y": { "type": "integer", "minimum": 0 },
+            "width": { "type": "integer", "minimum": 200 },
+            "height": { "type": "integer", "minimum": 200 }
+          }
+        }
+      ]
+    },
+    "wallpaper": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "type": "string",
+          "enum": ["custom", "system"],
+          "default": "custom",
+          "description": "Use custom for wallpaper.image or system to follow illogical-impulse wallpaperPath."
+        },
+        "image": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the custom background image."
+        },
+        "imageDir": {
+          "type": "string",
+          "minLength": 1,
+          "default": "~/Pictures/Wallpapers",
+          "description": "Directory scanned by lun-visualizer next and lun-visualizer pick."
+        }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "panels": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 6,
+          "default": 4,
+          "description": "Number of vertical color-graded panels."
+        },
+        "topOffset": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 200,
+          "default": 40,
+          "description": "Pixels below the top screen edge where topBars and musicCard start."
+        },
+        "intensity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1.5,
+          "default": 1.0,
+          "description": "Global audio-reactive effect multiplier."
+        }
+      }
+    },
+    "modules": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Optional visual modules that can be enabled or disabled independently.",
+      "properties": {
+        "flare": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "style": {
+              "type": "string",
+              "enum": ["sun", "oshi-no-ko", "your-name", "both", "tiamat"],
+              "default": "sun"
+            },
+            "position": {
+              "type": "array",
+              "prefixItems": [
+                { "type": "number", "minimum": 0, "maximum": 1 },
+                { "type": "number", "minimum": 0, "maximum": 1 }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "default": [0.32, 0.42]
+            }
+          }
+        },
+        "orb": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "style": {
+              "type": "string",
+              "enum": ["wireframe", "soul-evans", "witch-soul", "kishin-egg"],
+              "default": "wireframe"
+            },
+            "position": {
+              "type": "array",
+              "prefixItems": [
+                { "type": "number", "minimum": 0, "maximum": 1 },
+                { "type": "number", "minimum": 0, "maximum": 1 }
+              ],
+              "minItems": 2,
+              "maxItems": 2,
+              "default": [0.125, 0.42]
+            }
+          }
+        },
+        "particles": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true },
+            "style": {
+              "type": "string",
+              "enum": ["shards", "mini-souls", "ofuda", "petals"],
+              "default": "shards"
+            }
+          }
+        },
+        "bottomBars": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true }
+          }
+        },
+        "topBars": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true }
+          }
+        },
+        "musicCard": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": true }
+          }
+        },
+        "chibi": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "enabled": { "type": "boolean", "default": false },
+            "character": {
+              "type": "string",
+              "enum": ["cc", "maka"],
+              "default": "cc"
+            },
+            "size": {
+              "type": "integer",
+              "minimum": 48,
+              "maximum": 256,
+              "default": 112
+            },
+            "speed": {
+              "type": "integer",
+              "minimum": 100,
+              "maximum": 1200,
+              "default": 420
+            },
+            "sprite": {
+              "type": "string",
+              "default": ""
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -8,6 +8,36 @@ Item {
     id: root
 
     required property var config
+    property string systemWallpaperPath: ""
+    readonly property string effectiveImagePath: (
+        root.config.wallpaper.source === "system" && root.systemWallpaperPath.length > 0
+            ? root.systemWallpaperPath
+            : root.config.wallpaper.image
+    )
+    readonly property real flareModeValue: (
+        !root.config.modules.flare.enabled ? -1.0 :
+        root.config.modules.flare.style === "oshi-no-ko" ? 1.0 :
+        root.config.modules.flare.style === "your-name" ? 2.0 :
+        root.config.modules.flare.style === "both" ? 3.0 :
+        root.config.modules.flare.style === "tiamat" ? 4.0 : 0.0
+    )
+    readonly property real orbModeValue: (
+        !root.config.modules.orb.enabled ? -1.0 :
+        root.config.modules.orb.style === "soul-evans" ? 1.0 :
+        root.config.modules.orb.style === "witch-soul" ? 2.0 :
+        root.config.modules.orb.style === "kishin-egg" ? 3.0 : 0.0
+    )
+    readonly property real particleModeValue: (
+        !root.config.modules.particles.enabled ? -1.0 :
+        root.config.modules.particles.style === "mini-souls" ? 1.0 :
+        root.config.modules.particles.style === "ofuda" ? 2.0 :
+        root.config.modules.particles.style === "petals" ? 3.0 : 0.0
+    )
+    readonly property bool needsSkyMask: (
+        (root.config.modules.flare.enabled && root.config.modules.flare.style === "tiamat") ||
+        (root.config.modules.particles.enabled && root.config.modules.particles.style !== "shards")
+    )
+    readonly property var cardHitTarget: musicCardLoader.item ? musicCardLoader.item.cardHitTarget : null
     readonly property int barCount: 96
     readonly property bool demoMode: Quickshell.env("LV_DEMO") === "1"
 
@@ -18,11 +48,12 @@ Item {
 
     property string activeImageUrl: ""
     property string desiredImageUrl: ""
+    property string skyMaskUrl: ""
     property bool showingA: true
 
     readonly property var palette: Pal.derivePalette(
         (quantizer.colors || []).map(c => ({ r: c.r, g: c.g, b: c.b })),
-        root.config.panels
+        root.config.layout.panels
     )
 
     property color edgeColor: Qt.rgba(palette.edge.r, palette.edge.g, palette.edge.b, 1)
@@ -68,15 +99,35 @@ Item {
         }
     }
 
-    Connections {
-        target: root
-        function onConfigChanged() {
-            root.requestImageLoad(root.config.image)
+    function requestSkyMask(path) {
+        if (!root.needsSkyMask || !path || path.length === 0) {
+            root.skyMaskUrl = ""
+            return
+        }
+        const cleanPath = path.startsWith("file://") ? path.slice(7) : path
+        skyMaskProc.running = false
+        skyMaskProc.command = [
+            "python3",
+            Qt.resolvedUrl("scripts/generate-sky-mask.py").toString().replace(/^file:\/\//, ""),
+            cleanPath
+        ]
+        skyMaskProc.running = true
+    }
+
+    onEffectiveImagePathChanged: {
+        root.requestImageLoad(root.effectiveImagePath)
+        root.requestSkyMask(root.effectiveImagePath)
+    }
+
+    onNeedsSkyMaskChanged: {
+        if (root.needsSkyMask) {
+            root.requestSkyMask(root.effectiveImagePath)
         }
     }
 
     Component.onCompleted: {
-        root.requestImageLoad(root.config.image)
+        root.requestImageLoad(root.effectiveImagePath)
+        root.requestSkyMask(root.effectiveImagePath)
     }
 
     ColorQuantizer {
@@ -126,6 +177,33 @@ Item {
     ShaderEffectSource {
         id: imageSource
         sourceItem: imageStage
+        hideSource: true
+        live: true
+    }
+
+    Item {
+        id: skyMaskStage
+        anchors.fill: parent
+
+        Rectangle {
+            anchors.fill: parent
+            color: "white"
+            visible: skyMaskImg.status !== Image.Ready
+        }
+
+        Image {
+            id: skyMaskImg
+            anchors.fill: parent
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            sourceSize: Qt.size(Math.max(1, root.width), Math.max(1, root.height))
+            source: root.skyMaskUrl
+        }
+    }
+
+    ShaderEffectSource {
+        id: skyMaskSource
+        sourceItem: skyMaskStage
         hideSource: true
         live: true
     }
@@ -197,15 +275,21 @@ Item {
 
         property variant source: imageSource
         property variant dataTex: dataSource
+        property variant skyMask: skyMaskSource
         property vector2d resolution: Qt.vector2d(Math.max(1, width), Math.max(1, height))
-        property real panels: root.config.panels
+        property real panels: root.config.layout.panels
         property real bars: root.barCount
         property real bass: root.spectrum.bass
         property real time: root.animTime
-        property real intensity: root.config.intensity
-        property real topOffset: root.config.topOffset
-        property vector2d flarePos: Qt.vector2d(root.config.flare[0], root.config.flare[1])
-        property vector2d orbPos: Qt.vector2d(root.config.orb[0], root.config.orb[1])
+        property real intensity: root.config.layout.intensity
+        property real topOffset: root.config.layout.topOffset
+        property real flareMode: root.flareModeValue
+        property real orbMode: root.orbModeValue
+        property real particleMode: root.particleModeValue
+        property real bottomBarsEnabled: root.config.modules.bottomBars.enabled ? 1.0 : 0.0
+        property real topBarsEnabled: root.config.modules.topBars.enabled ? 1.0 : 0.0
+        property vector2d flarePos: Qt.vector2d(root.config.modules.flare.position[0], root.config.modules.flare.position[1])
+        property vector2d orbPos: Qt.vector2d(root.config.modules.orb.position[0], root.config.modules.orb.position[1])
         property color edgeColor: root.edgeColor
         property color barLow: root.barLowColor
         property color barHigh: root.barHighColor
@@ -214,10 +298,48 @@ Item {
         property color orbCoreColor: root.orbCoreColor
     }
 
+    Loader {
+        id: musicCardLoader
+        active: root.config.modules.musicCard.enabled
+        readonly property real panelCount: Math.max(1, root.config.layout.panels)
+        readonly property real panelWidth: root.width / panelCount
+        x: root.width - panelWidth
+        y: root.config.layout.topOffset
+        width: panelWidth
+        height: Math.max(1, root.height - root.config.layout.topOffset)
+        sourceComponent: Component {
+            YugiohMusicCard {
+                anchors.fill: parent
+                bass: root.spectrum.bass
+                animTime: root.animTime
+                peakAvg: {
+                    const peaks = root.spectrum.peaks
+                    if (!peaks || peaks.length === 0) return 0
+                    let sum = 0
+                    for (let i = 0; i < peaks.length; i++) sum += peaks[i]
+                    return sum / peaks.length
+                }
+            }
+        }
+    }
+
     FrameAnimation {
         running: true
         onTriggered: {
             root.animTime += frameTime
+        }
+    }
+
+    Process {
+        id: skyMaskProc
+        running: false
+        stdout: SplitParser {
+            onRead: data => {
+                const p = data.trim()
+                if (p.length > 0) {
+                    root.skyMaskUrl = p.startsWith("file://") ? p : "file://" + p
+                }
+            }
         }
     }
 

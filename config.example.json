@@ -1,11 +1,48 @@
 {
-  "image": "",
-  "imageDir": "~/Pictures/Wallpapers",
-  "screen": "HDMI-A-1",
+  "$schema": "./config.schema.json",
+  "configVersion": 2,
+  "screen": "auto",
   "geometry": "full",
-  "panels": 4,
-  "flare": [0.32, 0.42],
-  "orb": [0.125, 0.42],
-  "topOffset": 40,
-  "intensity": 1.0
+  "wallpaper": {
+    "source": "custom",
+    "image": "",
+    "imageDir": "~/Pictures/Wallpapers"
+  },
+  "layout": {
+    "panels": 4,
+    "topOffset": 40,
+    "intensity": 1.0
+  },
+  "modules": {
+    "flare": {
+      "enabled": true,
+      "style": "sun",
+      "position": [0.32, 0.42]
+    },
+    "orb": {
+      "enabled": true,
+      "style": "wireframe",
+      "position": [0.125, 0.42]
+    },
+    "particles": {
+      "enabled": true,
+      "style": "shards"
+    },
+    "bottomBars": {
+      "enabled": true
+    },
+    "topBars": {
+      "enabled": true
+    },
+    "musicCard": {
+      "enabled": true
+    },
+    "chibi": {
+      "enabled": false,
+      "character": "cc",
+      "size": 112,
+      "speed": 420,
+      "sprite": ""
+    }
+  }
 }

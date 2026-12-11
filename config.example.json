@@ -36,13 +36,6 @@
     },
     "musicCard": {
       "enabled": true
-    },
-    "chibi": {
-      "enabled": false,
-      "character": "cc",
-      "size": 112,
-      "speed": 420,
-      "sprite": ""
     }
   }
 }

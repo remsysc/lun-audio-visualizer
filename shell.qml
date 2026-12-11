@@ -3,7 +3,6 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "lib/config.mjs" as Cfg
-import "lib/maka-follower.mjs" as Maka
 
 ShellRoot {
     id: root
@@ -17,10 +16,6 @@ ShellRoot {
 
     property var config: Cfg.normalizeConfig(null, null)
     property string systemWallpaperPath: ""
-    property var makaState: Maka.createMakaState(0, 0)
-    property var cursorTarget: null
-    property var monitorBounds: []
-    property var windowObstacles: []
 
     function tryParse(rawText) {
         if (!rawText || rawText.trim().length === 0) {
@@ -74,37 +69,6 @@ ShellRoot {
         }
     }
 
-    Process {
-        id: cursorProc
-        running: root.config.modules.chibi.enabled
-        command: [
-            "python3",
-            Qt.resolvedUrl("scripts/cursor-tracker.py").toString().replace(/^file:\/\//, "")
-        ]
-        stdout: SplitParser {
-            onRead: data => {
-                const frame = Maka.parseTrackerFrame(data)
-                if (frame) {
-                    root.cursorTarget = { x: frame.x, y: frame.y }
-                    root.monitorBounds = frame.monitors
-                    root.windowObstacles = frame.windows
-                }
-            }
-        }
-    }
-
-    FrameAnimation {
-        running: root.config.modules.chibi.enabled
-        onTriggered: {
-            root.makaState = Maka.stepMaka(root.makaState, root.cursorTarget, frameTime, {
-                size: root.config.modules.chibi.size,
-                maxSpeed: root.config.modules.chibi.speed,
-                monitors: root.monitorBounds,
-                windows: root.windowObstacles
-            })
-        }
-    }
-
     Variants {
         model: {
             const target = root.config.screen
@@ -151,49 +115,6 @@ ShellRoot {
                 anchors.fill: parent
                 config: root.config
                 systemWallpaperPath: root.systemWallpaperPath
-            }
-        }
-    }
-
-    Variants {
-        model: root.config.modules.chibi.enabled ? Quickshell.screens : []
-        delegate: PanelWindow {
-            id: makaWindow
-            required property var modelData
-            readonly property var projected: Maka.toMonitorLocal(
-                root.makaState,
-                {
-                    x: modelData.x,
-                    y: modelData.y,
-                    width: modelData.width,
-                    height: modelData.height
-                },
-                root.config.modules.chibi.size
-            )
-
-            screen: modelData
-            WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.namespace: "lun-maka"
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            exclusionMode: ExclusionMode.Ignore
-            color: "transparent"
-            mask: Region {}
-
-            anchors {
-                top: true
-                left: true
-                right: true
-                bottom: true
-            }
-
-            ChibiMaka {
-                visible: makaWindow.projected.visible
-                makaState: root.makaState
-                character: root.config.modules.chibi.character
-                size: root.config.modules.chibi.size
-                spritePath: root.config.modules.chibi.sprite
-                x: makaWindow.projected.localX - width * 0.5
-                y: makaWindow.projected.localY - height
             }
         }
     }

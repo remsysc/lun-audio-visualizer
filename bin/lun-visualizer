@@ -16,7 +16,6 @@ FLARE_STYLES = ("sun", "oshi-no-ko", "your-name", "both", "tiamat")
 ORB_STYLES = ("wireframe", "soul-evans", "witch-soul", "kishin-egg")
 PARTICLE_STYLES = ("shards", "mini-souls", "ofuda", "petals")
 WALLPAPER_SOURCES = ("system", "custom")
-MAKA_CHARACTERS = ("cc", "maka")
 MODULE_CLI_TO_KEY = {
     "flare": "flare",
     "orb": "orb",
@@ -24,7 +23,6 @@ MODULE_CLI_TO_KEY = {
     "bottom-bars": "bottomBars",
     "top-bars": "topBars",
     "music-card": "musicCard",
-    "chibi": "chibi",
 }
 GEOM_RE = re.compile(r"^(\d+)x(\d+)\+(\d+)\+(\d+)$")
 
@@ -49,13 +47,6 @@ DEFAULT_CONFIG = {
         "bottomBars": {"enabled": True},
         "topBars": {"enabled": True},
         "musicCard": {"enabled": True},
-        "chibi": {
-            "enabled": False,
-            "character": "cc",
-            "size": 112,
-            "speed": 420,
-            "sprite": "",
-        },
     },
 }
 
@@ -126,7 +117,6 @@ def normalize_v2_config(raw: object) -> dict:
     bb_in = mod("bottomBars")
     tb_in = mod("topBars")
     mc_in = mod("musicCard")
-    chibi_in = mod("chibi")
 
     screen_raw = raw.get("screen")
     screen = screen_raw.strip() if isinstance(screen_raw, str) and screen_raw.strip() else "auto"
@@ -157,19 +147,6 @@ def normalize_v2_config(raw: object) -> dict:
     part_style = part_in.get("style", raw.get("particleStyle", "shards"))
     if part_style not in PARTICLE_STYLES:
         part_style = "shards"
-
-    chibi_enabled_raw = chibi_in.get("enabled", raw.get("makaEnabled", False))
-    chibi_enabled = chibi_enabled_raw if isinstance(chibi_enabled_raw, bool) else False
-    chibi_char = chibi_in.get("character", raw.get("makaCharacter", "cc"))
-    if chibi_char not in MAKA_CHARACTERS:
-        chibi_char = "cc"
-    chibi_size_raw = chibi_in.get("size", raw.get("makaSize", 112))
-    chibi_size = round(_clamp(float(chibi_size_raw), 48, 256)) if _is_num(chibi_size_raw) else 112
-    chibi_speed_raw = chibi_in.get("speed", raw.get("makaSpeed", 420))
-    chibi_speed = round(_clamp(float(chibi_speed_raw), 100, 1200)) if _is_num(chibi_speed_raw) else 420
-    chibi_sprite = chibi_in.get("sprite", raw.get("makaSprite", ""))
-    if not isinstance(chibi_sprite, str):
-        chibi_sprite = ""
 
     def norm_bool(val: object, default: bool) -> bool:
         return val if isinstance(val, bool) else default
@@ -206,13 +183,6 @@ def normalize_v2_config(raw: object) -> dict:
             "bottomBars": {"enabled": norm_bool(bb_in.get("enabled"), True)},
             "topBars": {"enabled": norm_bool(tb_in.get("enabled"), True)},
             "musicCard": {"enabled": norm_bool(mc_in.get("enabled"), True)},
-            "chibi": {
-                "enabled": chibi_enabled,
-                "character": chibi_char,
-                "size": chibi_size,
-                "speed": chibi_speed,
-                "sprite": chibi_sprite,
-            },
         },
     }
     if isinstance(raw.get("$schema"), str) and raw["$schema"]:
@@ -277,14 +247,6 @@ def validate_v2_config(raw: object) -> list[str]:
             particles = mods.get("particles")
             if isinstance(particles, dict) and "style" in particles and particles["style"] not in PARTICLE_STYLES:
                 errors.append(f"modules.particles.style must be one of {PARTICLE_STYLES}")
-            chibi = mods.get("chibi")
-            if isinstance(chibi, dict):
-                if "character" in chibi and chibi["character"] not in MAKA_CHARACTERS:
-                    errors.append(f"modules.chibi.character must be one of {MAKA_CHARACTERS}")
-                if "size" in chibi and (not _is_num(chibi["size"]) or not (48 <= float(chibi["size"]) <= 256)):
-                    errors.append("modules.chibi.size must be between 48 and 256")
-                if "speed" in chibi and (not _is_num(chibi["speed"]) or not (100 <= float(chibi["speed"]) <= 1200)):
-                    errors.append("modules.chibi.speed must be between 100 and 1200")
     return errors
 
 
@@ -619,59 +581,6 @@ def cmd_wallpaper(mode: str) -> None:
     print(f"wallpaper.source={mode}")
 
 
-def cmd_maka(mode: str) -> None:
-    cmd_module("chibi", mode)
-
-
-def cmd_maka_size(size: int) -> None:
-    if size < 48 or size > 256:
-        fail(f"maka size must be between 48 and 256 (got {size})")
-    cfg = read_config()
-    cfg["modules"]["chibi"]["size"] = size
-    write_config_in_place(cfg)
-    print(f"modules.chibi.size={size}")
-
-
-def cmd_maka_speed(speed: int) -> None:
-    if speed < 100 or speed > 1200:
-        fail(f"maka speed must be between 100 and 1200 (got {speed})")
-    cfg = read_config()
-    cfg["modules"]["chibi"]["speed"] = speed
-    write_config_in_place(cfg)
-    print(f"modules.chibi.speed={speed}")
-
-
-def cmd_maka_character(char: str) -> None:
-    cfg = read_config()
-    if char == "next":
-        cur = cfg["modules"]["chibi"]["character"]
-        idx = (MAKA_CHARACTERS.index(cur) + 1) % len(MAKA_CHARACTERS) if cur in MAKA_CHARACTERS else 0
-        char = MAKA_CHARACTERS[idx]
-    if char not in MAKA_CHARACTERS:
-        fail(f"invalid chibi character '{char}'; expected one of {', '.join(MAKA_CHARACTERS)} or 'next'")
-    cfg["modules"]["chibi"]["character"] = char
-    write_config_in_place(cfg)
-    print(f"modules.chibi.character={char}")
-
-
-def cmd_maka_sprite(raw_path: str) -> None:
-    cfg = read_config()
-    if raw_path == "default":
-        cfg["modules"]["chibi"]["sprite"] = ""
-        write_config_in_place(cfg)
-        print("modules.chibi.sprite=default")
-        return
-    p = Path(raw_path).expanduser()
-    if not p.exists() or not p.is_file():
-        fail(f"sprite file does not exist: {raw_path}")
-    if p.suffix.lower() not in ALLOWED_EXTS:
-        fail(f"unsupported sprite extension '{p.suffix}'; expected one of {sorted(ALLOWED_EXTS)}")
-    resolved = str(p.resolve())
-    cfg["modules"]["chibi"]["sprite"] = resolved
-    write_config_in_place(cfg)
-    print(f"modules.chibi.sprite={resolved}")
-
-
 def main() -> None:
     version = read_version()
     parser = argparse.ArgumentParser(
@@ -710,16 +619,6 @@ def main() -> None:
     sub.add_parser("particles-next", help="Cycle to the next particle style")
     p_wp = sub.add_parser("wallpaper", help="Switch between system desktop wallpaper or custom visualizer image")
     p_wp.add_argument("mode", choices=("system", "custom", "toggle"))
-    p_maka = sub.add_parser("chibi", aliases=["maka"], help="Toggle chibi cursor follower: on, off, or toggle (default: toggle)")
-    p_maka.add_argument("mode", nargs="?", default="toggle", choices=("on", "off", "toggle"))
-    p_maka_char = sub.add_parser("maka-character", help="Set chibi character: cc, maka, or next")
-    p_maka_char.add_argument("character", choices=("cc", "maka", "next"))
-    p_maka_size = sub.add_parser("maka-size", help="Set chibi sprite height in pixels (48..256)")
-    p_maka_size.add_argument("size", type=int)
-    p_maka_speed = sub.add_parser("maka-speed", help="Set chibi follow speed in px/s (100..1200)")
-    p_maka_speed.add_argument("speed", type=int)
-    p_maka_sprite = sub.add_parser("maka-sprite", help="Set custom chibi sprite path or 'default'")
-    p_maka_sprite.add_argument("path")
 
     args = parser.parse_args()
     if args.command == "version":
@@ -762,16 +661,6 @@ def main() -> None:
         cmd_particles_next()
     elif args.command == "wallpaper":
         cmd_wallpaper(args.mode)
-    elif args.command in ("chibi", "maka"):
-        cmd_maka(args.mode)
-    elif args.command == "maka-character":
-        cmd_maka_character(args.character)
-    elif args.command == "maka-size":
-        cmd_maka_size(args.size)
-    elif args.command == "maka-speed":
-        cmd_maka_speed(args.speed)
-    elif args.command == "maka-sprite":
-        cmd_maka_sprite(args.path)
 
 
 if __name__ == "__main__":

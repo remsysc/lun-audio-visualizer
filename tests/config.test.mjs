@@ -24,8 +24,7 @@ describe("normalizeConfig", () => {
             particles: { enabled: true, style: "shards" },
             bottomBars: { enabled: true },
             topBars: { enabled: true },
-            musicCard: { enabled: true },
-            chibi: { enabled: false, character: "cc", size: 112, speed: 420, sprite: "" }
+            musicCard: { enabled: true }
         });
     });
 
@@ -42,8 +41,7 @@ describe("normalizeConfig", () => {
                 particles: { enabled: false, style: "ofuda" },
                 bottomBars: { enabled: false },
                 topBars: { enabled: false },
-                musicCard: { enabled: false },
-                chibi: { enabled: true, character: "maka", size: 128, speed: 600, sprite: "/tmp/maka.png" }
+                musicCard: { enabled: false }
             }
         });
         const next = normalizeConfig(null, prev);
@@ -62,8 +60,7 @@ describe("normalizeConfig", () => {
                 particles: { enabled: null, style: "bad" },
                 bottomBars: { enabled: "no" },
                 topBars: { enabled: 1 },
-                musicCard: { enabled: [] },
-                chibi: { enabled: "yes", character: "invalid", size: 10, speed: 9999, sprite: 42 }
+                musicCard: { enabled: [] }
             }
         });
         assert.equal(cfg.screen, "auto");
@@ -85,11 +82,6 @@ describe("normalizeConfig", () => {
         assert.equal(cfg.modules.bottomBars.enabled, true);
         assert.equal(cfg.modules.topBars.enabled, true);
         assert.equal(cfg.modules.musicCard.enabled, true);
-        assert.equal(cfg.modules.chibi.enabled, false);
-        assert.equal(cfg.modules.chibi.character, "cc");
-        assert.equal(cfg.modules.chibi.size, 48);
-        assert.equal(cfg.modules.chibi.speed, 1200);
-        assert.equal(cfg.modules.chibi.sprite, "");
     });
 
     it("migrates legacy v1 flat config into v2 shape", () => {
@@ -106,12 +98,7 @@ describe("normalizeConfig", () => {
             orbStyle: "kishin-egg",
             particleStyle: "ofuda",
             topOffset: 20,
-            intensity: 0.75,
-            makaEnabled: true,
-            makaCharacter: "maka",
-            makaSize: 140,
-            makaSpeed: 500,
-            makaSprite: "/tmp/custom.webp"
+            intensity: 0.75
         });
         assert.equal(cfg.configVersion, 2);
         assert.equal(cfg.screen, "HDMI-A-1");
@@ -124,27 +111,17 @@ describe("normalizeConfig", () => {
         assert.deepEqual(cfg.modules.flare, { enabled: true, style: "tiamat", position: [0.4, 0.25] });
         assert.deepEqual(cfg.modules.orb, { enabled: true, style: "kishin-egg", position: [0.2, 0.5] });
         assert.deepEqual(cfg.modules.particles, { enabled: true, style: "ofuda" });
-        assert.deepEqual(cfg.modules.chibi, {
-            enabled: true,
-            character: "maka",
-            size: 140,
-            speed: 500,
-            sprite: "/tmp/custom.webp"
-        });
     });
 
     it("lets v2 nested fields take precedence over legacy flat keys", () => {
         const cfg = normalizeConfig({
             flareStyle: "sun",
-            makaEnabled: true,
             modules: {
-                flare: { enabled: false, style: "oshi-no-ko" },
-                chibi: { enabled: false }
+                flare: { enabled: false, style: "oshi-no-ko" }
             }
         });
         assert.equal(cfg.modules.flare.enabled, false);
         assert.equal(cfg.modules.flare.style, "oshi-no-ko");
-        assert.equal(cfg.modules.chibi.enabled, false);
     });
 
     it("supports auto, all, and named screens and falls back on incomplete geometry", () => {

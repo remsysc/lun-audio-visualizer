@@ -169,34 +169,6 @@
           "properties": {
             "enabled": { "type": "boolean", "default": true }
           }
-        },
-        "chibi": {
-          "type": "object",
-          "additionalProperties": false,
-          "properties": {
-            "enabled": { "type": "boolean", "default": false },
-            "character": {
-              "type": "string",
-              "enum": ["cc", "maka"],
-              "default": "cc"
-            },
-            "size": {
-              "type": "integer",
-              "minimum": 48,
-              "maximum": 256,
-              "default": 112
-            },
-            "speed": {
-              "type": "integer",
-              "minimum": 100,
-              "maximum": 1200,
-              "default": 420
-            },
-            "sprite": {
-              "type": "string",
-              "default": ""
-            }
-          }
         }
       }
     }

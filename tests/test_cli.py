@@ -44,7 +44,7 @@ class CliAndVersioningTests(unittest.TestCase):
         cfg = json.loads(self.config_file().read_text(encoding="utf-8"))
         self.assertEqual(cfg["configVersion"], 2)
         self.assertEqual(cfg["screen"], "auto")
-        self.assertEqual(cfg["modules"]["chibi"]["enabled"], False)
+        self.assertNotIn("chibi", cfg["modules"])
         val = self.run_cli("config", "validate")
         self.assertIn("valid (configVersion=2)", val.stdout)
 
@@ -55,7 +55,6 @@ class CliAndVersioningTests(unittest.TestCase):
         self.run_cli("module", "music-card", "off")
         self.run_cli("module", "bottom-bars", "off")
         self.run_cli("module", "top-bars", "off")
-        self.run_cli("module", "chibi", "on")
         self.run_cli("screen", "all")
         self.run_cli("geometry", "1280x720+10+20")
 
@@ -67,7 +66,6 @@ class CliAndVersioningTests(unittest.TestCase):
         self.assertFalse(cfg["modules"]["musicCard"]["enabled"])
         self.assertFalse(cfg["modules"]["bottomBars"]["enabled"])
         self.assertFalse(cfg["modules"]["topBars"]["enabled"])
-        self.assertTrue(cfg["modules"]["chibi"]["enabled"])
 
         # Setting a flare style re-enables flare
         self.run_cli("flare", "tiamat")
@@ -84,8 +82,6 @@ class CliAndVersioningTests(unittest.TestCase):
             "flareStyle": "oshi-no-ko",
             "orbStyle": "kishin-egg",
             "particleStyle": "ofuda",
-            "makaEnabled": True,
-            "makaCharacter": "maka",
         }
         self.config_file().write_text(json.dumps(v1), encoding="utf-8")
 
@@ -103,8 +99,6 @@ class CliAndVersioningTests(unittest.TestCase):
         self.assertEqual(cfg["modules"]["flare"]["style"], "oshi-no-ko")
         self.assertEqual(cfg["modules"]["orb"]["style"], "kishin-egg")
         self.assertEqual(cfg["modules"]["particles"]["style"], "ofuda")
-        self.assertTrue(cfg["modules"]["chibi"]["enabled"])
-        self.assertEqual(cfg["modules"]["chibi"]["character"], "maka")
 
     def test_bump_version_dry_run(self) -> None:
         res = subprocess.run(

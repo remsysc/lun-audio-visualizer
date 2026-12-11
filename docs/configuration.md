@@ -77,16 +77,6 @@ The repository includes `config.schema.json`. When `lun-visualizer init-config` 
 | --- | --- | --- | --- | --- |
 | `enabled` | boolean | `true` | `true`, `false` | Mounts or unloads `YugiohMusicCard`. Disabling stops MPRIS polling and LRCLIB requests. |
 
-### `modules.chibi`
-
-| Field | Type | Default | Valid values | Description |
-| --- | --- | --- | --- | --- |
-| `enabled` | boolean | `false` | `true`, `false` | Turns the Hyprland cursor-following chibi overlay on or off. |
-| `character` | string | `"cc"` | `"cc"`, `"maka"` | Built-in character sprite set. |
-| `size` | integer | `112` | `48` to `256` | Sprite height in pixels. |
-| `speed` | integer | `420` | `100` to `1200` | Follow speed in pixels per second. |
-| `sprite` | string | `""` | File path or `""` | Custom static or animated sprite path. Empty string uses built-in clips. |
-
 ## Complete v2 example
 
 ```json
@@ -128,13 +118,6 @@ The repository includes `config.schema.json`. When `lun-visualizer init-config` 
 		},
 		"musicCard": {
 			"enabled": true
-		},
-		"chibi": {
-			"enabled": false,
-			"character": "cc",
-			"size": 112,
-			"speed": 420,
-			"sprite": ""
 		}
 	}
 }

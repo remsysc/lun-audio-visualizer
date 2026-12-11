@@ -121,7 +121,6 @@ bind = SUPER ALT, N, exec, ~/.local/bin/lun-visualizer next
 bind = SUPER ALT, G, exec, ~/.local/bin/lun-visualizer flare-next
 bind = SUPER ALT, O, exec, ~/.local/bin/lun-visualizer orb-next
 bind = SUPER ALT, P, exec, ~/.local/bin/lun-visualizer particles-next
-bind = SUPER ALT, C, exec, ~/.local/bin/lun-visualizer chibi toggle
 layerrule = noanim, lun-visualizer
 # <<< lun-visualizer
 EOF
@@ -143,8 +142,6 @@ hl.bind("SUPER + ALT + O", hl.dsp.exec_cmd(HOME .. "/.local/bin/lun-visualizer o
     { description = "Visualizer: next orb" })
 hl.bind("SUPER + ALT + P", hl.dsp.exec_cmd(HOME .. "/.local/bin/lun-visualizer particles-next"),
     { description = "Visualizer: next particles" })
-hl.bind("SUPER + ALT + C", hl.dsp.exec_cmd(HOME .. "/.local/bin/lun-visualizer chibi toggle"),
-    { description = "Visualizer: toggle chibi follower" })
 -- <<< lun-visualizer
 EOF
 )

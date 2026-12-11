@@ -11,7 +11,7 @@ Required tools:
 
 Optional tools:
 - `zenity` for the GUI image picker (`lun-visualizer pick`)
-- `hyprctl` for Hyprland layer rules and the cursor-following chibi module
+- `hyprctl` for reloading Hyprland layer rules and keybinds
 - Qt 6 `qsb` (`/usr/lib/qt6/bin/qsb`) if you edit and rebuild shaders
 
 ## Quick install
@@ -42,14 +42,13 @@ Every visual element can be enabled or disabled in `config.json` or through `lun
 | Bottom bars | `modules.bottomBars` | `bottom-bars` | On | Bottom frequency bars, LED segments, and wireframe waves |
 | Top bars | `modules.topBars` | `top-bars` | On | Mirrored top frequency bars anchored at `layout.topOffset` |
 | Music card | `modules.musicCard` | `music-card` | On | Interactive MPRIS track card with synced LRCLIB lyrics |
-| Chibi follower | `modules.chibi` | `chibi` | Off | Cursor-following desktop overlay across monitors (Hyprland only) |
 
 Toggle any module live without restarting:
 
 ```bash
 lun-visualizer module orb off
 lun-visualizer module flare off
-lun-visualizer module chibi on
+lun-visualizer module music-card off
 ```
 
 ## Documentation

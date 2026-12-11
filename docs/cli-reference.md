@@ -57,7 +57,6 @@ Valid `<name>` values:
 - `bottom-bars`
 - `top-bars`
 - `music-card`
-- `chibi`
 
 Example:
 
@@ -87,13 +86,3 @@ Setting a style also enables its parent module automatically.
 | `lun-visualizer orb-next` | None | Cycle to the next orb style. |
 | `lun-visualizer particles` | `shards`, `mini-souls`, `ofuda`, `petals` | Set `modules.particles.style` and enable `particles`. |
 | `lun-visualizer particles-next` | None | Cycle to the next particle style. |
-
-## Chibi follower
-
-| Command | Arguments | Description |
-| --- | --- | --- |
-| `lun-visualizer chibi` | `[on\|off\|toggle]` | Alias for `lun-visualizer module chibi`. Also accepts `maka`. |
-| `lun-visualizer maka-character` | `cc`, `maka`, `next` | Set or cycle `modules.chibi.character`. |
-| `lun-visualizer maka-size` | `<48..256>` | Set sprite height in pixels. |
-| `lun-visualizer maka-speed` | `<100..1200>` | Set follow speed in pixels per second. |
-| `lun-visualizer maka-sprite` | `<path>` or `default` | Set a custom sprite file or restore built-in clips. |

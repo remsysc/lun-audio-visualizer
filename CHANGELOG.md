@@ -9,7 +9,7 @@ This project follows [Semantic Versioning](https://semver.org/).
 ## [1.0.0] - 2026-12-12
 
 ### Added
-- Configuration schema v2 (`configVersion: 2`) with independent toggles for every visual module (`flare`, `orb`, `particles`, `bottomBars`, `topBars`, `musicCard`, `chibi`).
+- Configuration schema v2 (`configVersion: 2`) with independent toggles for every visual module (`flare`, `orb`, `particles`, `bottomBars`, `topBars`, `musicCard`).
 - JSON Schema file (`config.schema.json`) for editor validation and autocomplete.
 - Multi-monitor screen targeting (`screen: "auto"`, `"all"`, or a named Wayland output).
 - Automatic runtime normalization and CLI migration (`lun-visualizer config migrate`) from legacy v1 flat configs.

@@ -11,13 +11,12 @@ from pathlib import Path
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from lib.lun_visualizer.config import read_config_file
+
 CLI = str(ROOT / "bin" / "lun-visualizer")
-
-
-def config_path() -> Path:
-    xdg = os.environ.get("XDG_CONFIG_HOME")
-    base = Path(xdg) if xdg else Path.home() / ".config"
-    return base / "lun-visualizer" / "config.json"
 
 
 def bottom_luma(img_path: str) -> float:
@@ -96,10 +95,10 @@ def check_audio_luma() -> None:
 
 
 def check_palette_swap() -> None:
-    cfg = json.loads(config_path().read_text(encoding="utf-8"))
-    orig_img = cfg.get("image", "")
-    panels = int(cfg.get("panels", 4))
-    img_dir = Path(cfg.get("imageDir", str(Path.home() / "Pictures" / "Wallpapers"))).expanduser()
+    cfg = read_config_file()
+    orig_img = cfg["wallpaper"]["image"]
+    panels = int(cfg["layout"]["panels"])
+    img_dir = Path(cfg["wallpaper"]["imageDir"]).expanduser()
     candidates = [
         Path.home() / "Pictures" / "Wallpapers" / "wallhaven-9oo8k1.jpg",
         Path.home() / "Pictures" / "Wallpapers" / "wallhaven-9oo9o8.jpg",

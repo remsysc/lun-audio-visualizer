@@ -1,8 +1,36 @@
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { CONFIG_VERSION, normalizeConfig } from "../lib/config.mjs";
+import {
+    CONFIG_VERSION,
+    DEFAULTS,
+    FLARE_STYLES,
+    MODULE_NAMES,
+    ORB_STYLES,
+    PARTICLE_STYLES,
+    WALLPAPER_SOURCES,
+    deriveRenderState,
+    normalizeConfig
+} from "../lib/config.mjs";
 
 describe("normalizeConfig", () => {
+    it("matches config.schema.json defaults, enums, and module names", () => {
+        const schema = JSON.parse(readFileSync(new URL("../config.schema.json", import.meta.url), "utf8"));
+        assert.equal(CONFIG_VERSION, schema.properties.configVersion.const);
+        assert.deepEqual([...MODULE_NAMES], Object.keys(schema.properties.modules.properties));
+        assert.deepEqual([...FLARE_STYLES], schema.properties.modules.properties.flare.properties.style.enum);
+        assert.deepEqual([...ORB_STYLES], schema.properties.modules.properties.orb.properties.style.enum);
+        assert.deepEqual([...PARTICLE_STYLES], schema.properties.modules.properties.particles.properties.style.enum);
+        assert.deepEqual([...WALLPAPER_SOURCES], schema.properties.wallpaper.properties.source.enum);
+        assert.equal(DEFAULTS.screen, schema.properties.screen.default);
+        assert.equal(DEFAULTS.geometry, schema.properties.geometry.default);
+        assert.equal(DEFAULTS.layout.panels, schema.properties.layout.properties.panels.default);
+        assert.equal(DEFAULTS.layout.topOffset, schema.properties.layout.properties.topOffset.default);
+        assert.equal(DEFAULTS.layout.intensity, schema.properties.layout.properties.intensity.default);
+        assert.deepEqual([...DEFAULTS.modules.flare.position], schema.properties.modules.properties.flare.properties.position.default);
+        assert.deepEqual([...DEFAULTS.modules.orb.position], schema.properties.modules.properties.orb.properties.position.default);
+    });
+
     it("returns v2 defaults when raw is null and no prev", () => {
         const cfg = normalizeConfig(null);
         assert.equal(cfg.configVersion, CONFIG_VERSION);
@@ -141,5 +169,43 @@ describe("normalizeConfig", () => {
         for (const style of ["shards", "mini-souls", "ofuda", "petals"]) {
             assert.equal(normalizeConfig({ modules: { particles: { style } } }).modules.particles.style, style);
         }
+    });
+});
+
+describe("deriveRenderState", () => {
+    it("maps enabled styles to shader mode indices and disabled modules to -1", () => {
+        const defaults = deriveRenderState(normalizeConfig(null));
+        assert.equal(defaults.flareMode, 0);
+        assert.equal(defaults.orbMode, 0);
+        assert.equal(defaults.particleMode, 0);
+        assert.equal(defaults.bottomBarsEnabled, 1);
+        assert.equal(defaults.topBarsEnabled, 1);
+        assert.equal(defaults.needsSkyMask, false);
+
+        const tiamat = deriveRenderState(normalizeConfig({
+            modules: {
+                flare: { enabled: true, style: "tiamat" },
+                orb: { enabled: true, style: "kishin-egg" },
+                particles: { enabled: false, style: "ofuda" },
+                bottomBars: { enabled: false },
+                topBars: { enabled: false }
+            }
+        }));
+        assert.equal(tiamat.flareMode, 4);
+        assert.equal(tiamat.orbMode, 3);
+        assert.equal(tiamat.particleMode, -1);
+        assert.equal(tiamat.bottomBarsEnabled, 0);
+        assert.equal(tiamat.topBarsEnabled, 0);
+        assert.equal(tiamat.needsSkyMask, true);
+
+        const petals = deriveRenderState(normalizeConfig({
+            modules: {
+                flare: { enabled: false, style: "tiamat" },
+                particles: { enabled: true, style: "petals" }
+            }
+        }));
+        assert.equal(petals.flareMode, -1);
+        assert.equal(petals.particleMode, 3);
+        assert.equal(petals.needsSkyMask, true);
     });
 });

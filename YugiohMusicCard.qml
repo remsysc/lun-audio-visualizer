@@ -15,14 +15,12 @@ Item {
     property bool flipped: false
     property real flipAngle: flipped ? 180 : 0
     readonly property bool showingBack: flipAngle >= 90
-    property bool lyricsRevealed: false
-    property string lastTrackKey: ""
-
-    property string lyricsTrackKey: ""
-    property string lyricsStatus: "idle"
-    property bool lyricsSynced: false
-    property var lyricLines: []
-    property int fetchGeneration: 0
+    property var lyricsState: ({ trackKey: "", status: "idle", synced: false, lines: [], revealed: false, flipped: false })
+    readonly property bool lyricsRevealed: cardRoot.lyricsState.revealed
+    readonly property string lyricsStatus: cardRoot.lyricsState.status
+    readonly property var lyricLines: cardRoot.lyricsState.lines
+    property bool syncingFlip: false
+    property var lyricsController: null
 
     property real targetTiltX: 0
     property real targetTiltY: 0
@@ -51,19 +49,15 @@ Item {
         return Card.buildCardModel(cardRoot.activePlayer, cardRoot.bass, cardRoot.peakAvg, cardRoot.variantOffset)
     }
     readonly property string activeTrackKey: activePlayer ? (model.title + "|" + model.artist) : ""
-    readonly property int activeLyricIndex: {
+    readonly property var lyricWindow: {
         const _tick = cardRoot.posTick
-        if (!cardRoot.activePlayer || !cardRoot.lyricsSynced) {
-            return -1
+        const _state = cardRoot.lyricsState
+        if (!cardRoot.lyricsController) {
+            return { prev: "", current: "", next: "" }
         }
-        return Lyrics.findActiveLyricIndex(cardRoot.lyricLines, cardRoot.activePlayer.position)
+        const pos = cardRoot.activePlayer ? cardRoot.activePlayer.position : -1
+        return cardRoot.lyricsController.getWindow(pos, cardRoot.model.progress)
     }
-    readonly property var lyricWindow: Lyrics.getLyricWindow(
-        cardRoot.lyricLines,
-        cardRoot.activeLyricIndex,
-        cardRoot.lyricsSynced,
-        cardRoot.model.progress
-    )
 
     readonly property real maxW: Math.min(width * 0.84, 340)
     readonly property real maxH: Math.min(height * 0.62, 510)
@@ -75,19 +69,28 @@ Item {
     readonly property real baseCardY: Math.max(12, (height - baseCardH) * 0.44)
     readonly property real midFlipLift: 0.06 * Math.sin(flipAngle * Math.PI / 180.0)
 
-    function requestJson(url, gen, onSuccess, onMiss) {
+    function currentTrackDescriptor() {
+        if (!cardRoot.activePlayer || cardRoot.activeTrackKey.length === 0) {
+            return null
+        }
+        return {
+            key: cardRoot.activeTrackKey,
+            artist: cardRoot.model.artist,
+            title: cardRoot.model.title,
+            album: cardRoot.model.album,
+            duration: cardRoot.activePlayer.length
+        }
+    }
+
+    function xhrFetchJson(url, onSuccess, onMiss) {
         const xhr = new XMLHttpRequest()
         xhr.onreadystatechange = function () {
             if (xhr.readyState !== XMLHttpRequest.DONE) {
                 return
             }
-            if (gen !== cardRoot.fetchGeneration) {
-                return
-            }
             if (xhr.status >= 200 && xhr.status < 300) {
                 try {
-                    const parsed = JSON.parse(xhr.responseText)
-                    onSuccess(parsed)
+                    onSuccess(JSON.parse(xhr.responseText))
                     return
                 } catch (e) {
                 }
@@ -98,101 +101,47 @@ Item {
         xhr.send()
     }
 
-    function fetchLyricsForCurrentTrack() {
-        const key = cardRoot.activeTrackKey
-        if (!cardRoot.activePlayer || key.length === 0) {
-            cardRoot.lyricsTrackKey = ""
-            cardRoot.lyricsStatus = "empty"
-            cardRoot.lyricsSynced = false
-            cardRoot.lyricLines = []
-            return
-        }
-        if (key === cardRoot.lyricsTrackKey && (cardRoot.lyricsStatus === "ready" || cardRoot.lyricsStatus === "loading")) {
-            return
-        }
-        cardRoot.lyricsTrackKey = key
-        cardRoot.lyricsStatus = "loading"
-        cardRoot.lyricsSynced = false
-        cardRoot.lyricLines = []
-        cardRoot.fetchGeneration += 1
-        const gen = cardRoot.fetchGeneration
-        const artist = cardRoot.model.artist
-        const title = cardRoot.model.title
-        const album = cardRoot.model.album
-        const duration = cardRoot.activePlayer.length
-
-        const applyPayload = function (payload, allowFallback) {
-            const picked = Lyrics.pickBestLyricResult(payload)
-            if (picked.lines.length > 0) {
-                cardRoot.lyricsSynced = picked.synced
-                cardRoot.lyricLines = picked.lines
-                cardRoot.lyricsStatus = "ready"
-                return
-            }
-            if (allowFallback) {
-                const searchUrl = Lyrics.buildLrclibSearchUrl(artist, title)
-                cardRoot.requestJson(
-                    searchUrl,
-                    gen,
-                    function (searchPayload) { applyPayload(searchPayload, false) },
-                    function () { cardRoot.lyricsStatus = "empty" }
-                )
-            } else {
-                cardRoot.lyricsStatus = "empty"
-            }
-        }
-
-        const getUrl = Lyrics.buildLrclibGetUrl(artist, title, album, duration)
-        cardRoot.requestJson(
-            getUrl,
-            gen,
-            function (payload) { applyPayload(payload, true) },
-            function () {
-                const searchUrl = Lyrics.buildLrclibSearchUrl(artist, title)
-                cardRoot.requestJson(
-                    searchUrl,
-                    gen,
-                    function (searchPayload) { applyPayload(searchPayload, false) },
-                    function () { cardRoot.lyricsStatus = "empty" }
-                )
-            }
-        )
+    Component.onCompleted: {
+        cardRoot.lyricsController = Lyrics.createLyricsController({
+            fetchJson: cardRoot.xhrFetchJson,
+            onStateChange: function (snap) {
+                cardRoot.lyricsState = snap
+                if (cardRoot.flipped !== snap.flipped) {
+                    cardRoot.syncingFlip = true
+                    cardRoot.flipped = snap.flipped
+                    cardRoot.syncingFlip = false
+                }
+            },
+            scheduleReveal: function () { lyricsDelayTimer.restart() },
+            cancelReveal: function () { lyricsDelayTimer.stop() },
+            scheduleReflip: function () { trackChangeReflipTimer.restart() },
+            cancelReflip: function () { trackChangeReflipTimer.stop() }
+        })
+        cardRoot.lyricsController.onTrackChanged(cardRoot.currentTrackDescriptor())
     }
 
     onFlippedChanged: {
-        if (flipped) {
-            cardRoot.lyricsRevealed = false
-            cardRoot.fetchLyricsForCurrentTrack()
-            lyricsDelayTimer.restart()
-        } else {
-            lyricsDelayTimer.stop()
-            cardRoot.lyricsRevealed = false
+        if (cardRoot.syncingFlip || !cardRoot.lyricsController) {
+            return
         }
+        cardRoot.lyricsController.setFlipped(cardRoot.flipped, cardRoot.currentTrackDescriptor())
     }
 
     onActiveTrackKeyChanged: {
-        const prev = cardRoot.lastTrackKey
-        cardRoot.lastTrackKey = activeTrackKey
-        const trackSwitched = prev.length > 0 && activeTrackKey.length > 0 && prev !== activeTrackKey
-        if (trackSwitched && (cardRoot.flipped || trackChangeReflipTimer.running)) {
-            cardRoot.fetchLyricsForCurrentTrack()
-            cardRoot.flipped = false
-            trackChangeReflipTimer.restart()
-        } else if (activeTrackKey !== cardRoot.lyricsTrackKey) {
-            cardRoot.lyricsTrackKey = ""
-            cardRoot.lyricsStatus = "idle"
-            cardRoot.lyricLines = []
+        if (!cardRoot.lyricsController) {
+            return
         }
+        cardRoot.lyricsController.onTrackChanged(cardRoot.currentTrackDescriptor())
     }
-
-
 
     Timer {
         id: trackChangeReflipTimer
         interval: 2000
         repeat: false
         onTriggered: {
-            cardRoot.flipped = true
+            if (cardRoot.lyricsController) {
+                cardRoot.lyricsController.onReflipTimer()
+            }
         }
     }
 
@@ -201,8 +150,8 @@ Item {
         interval: 950
         repeat: false
         onTriggered: {
-            if (cardRoot.flipped) {
-                cardRoot.lyricsRevealed = true
+            if (cardRoot.lyricsController) {
+                cardRoot.lyricsController.onRevealTimer()
             }
         }
     }

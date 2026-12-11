@@ -1,6 +1,13 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { parseCavaLine, stepSpectrum } from "../lib/spectrum.mjs";
+import {
+    DEFAULT_BARS,
+    createInitialSpectrum,
+    parseCavaLine,
+    stepFromCavaLine,
+    stepSpectrum,
+    synthesizeDemoFrame
+} from "../lib/spectrum.mjs";
 
 describe("parseCavaLine", () => {
     it("parses valid 96-bar line into normalized values", () => {
@@ -21,16 +28,19 @@ describe("parseCavaLine", () => {
 });
 
 describe("stepSpectrum", () => {
-    it("decays peaks over time without dropping below current values", () => {
+    it("decays peaks over time without dropping below current values and computes peakAvg", () => {
         const high = new Array(96).fill(0.9);
         const s1 = stepSpectrum(null, high, 1 / 60);
         assert.equal(s1.peaks[0], 0.9);
+        assert.ok(Math.abs(s1.peakAvg - 0.9) < 1e-9);
+        assert.equal("energy" in s1, false);
 
         const low = new Array(96).fill(0.1);
         const s2 = stepSpectrum(s1, low, 0.25);
         assert.ok(s2.peaks[0] < 0.9);
         assert.ok(s2.peaks[0] >= 0.1);
         assert.ok(Math.abs(s2.peaks[0] - (0.9 - 0.6 * 0.25)) < 1e-9);
+        assert.ok(Math.abs(s2.peakAvg - (0.9 - 0.6 * 0.25)) < 1e-9);
     });
 
     it("rises bass quickly on attack and falls slowly on release", () => {
@@ -44,5 +54,27 @@ describe("stepSpectrum", () => {
         const onRelease = stepSpectrum(onAttack, silence, 1 / 60);
         assert.ok(onRelease.bass < onAttack.bass);
         assert.ok(onRelease.bass > onAttack.bass * 0.85);
+    });
+
+    it("steps from Cava lines with clamped dt and synthesizes bounded demo frames", () => {
+        const init = createInitialSpectrum();
+        assert.equal(init.values.length, DEFAULT_BARS);
+        assert.equal(init.peakAvg, 0);
+
+        const fullLine = new Array(DEFAULT_BARS).fill("1000").join(";") + ";";
+        const first = stepFromCavaLine(init, fullLine, 1000, 0);
+        assert.ok(first);
+        assert.equal(first.lastFrameMs, 1000);
+        assert.equal(first.spectrum.peakAvg, 1);
+
+        const silentLine = new Array(DEFAULT_BARS).fill("0").join(";") + ";";
+        const clamped = stepFromCavaLine(first.spectrum, silentLine, 10000, 1000);
+        assert.ok(Math.abs(clamped.spectrum.peaks[0] - (1 - 0.6 * 0.25)) < 1e-9);
+
+        assert.equal(stepFromCavaLine(init, "bad", 2000, 1000), null);
+
+        const demo = synthesizeDemoFrame(1.2);
+        assert.equal(demo.length, DEFAULT_BARS);
+        assert.ok(demo.every(v => v >= 0 && v <= 1));
     });
 });

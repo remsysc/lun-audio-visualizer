@@ -41,7 +41,8 @@ describe("yugioh-card model", () => {
         const card = buildCardModel(player, 0.5, 0.4, 0);
         assert.equal(card.title, "Blue-Eyes Beat");
         assert.equal(card.style.state, "playing");
-        assert.equal(card.style.attrLabel, "SOUND");
+        assert.equal(card.style.attrSymbol, "音");
+        assert.equal(card.style.badge, "EFFECT");
         assert.equal(card.level, 5);
         assert.equal(card.setCode, "SPOTIF-LIVE");
         assert.equal(card.serial.length, 8);

@@ -18,10 +18,10 @@ Item {
     readonly property var renderState: Cfg.deriveRenderState(root.config)
     readonly property bool needsSkyMask: root.renderState.needsSkyMask
     readonly property var cardHitTarget: musicCardLoader.item ? musicCardLoader.item.cardHitTarget : null
-    readonly property int barCount: 96
+    readonly property int barCount: Spec.DEFAULT_BARS
     readonly property bool demoMode: Quickshell.env("LV_DEMO") === "1"
 
-    property var spectrum: Spec.stepSpectrum(null, new Array(96).fill(0), 1 / 60)
+    property var spectrum: Spec.createInitialSpectrum(root.barCount)
     property real animTime: 0
     property real demoPhase: 0
     property real lastFrameMs: 0
@@ -292,13 +292,7 @@ Item {
                 anchors.fill: parent
                 bass: root.spectrum.bass
                 animTime: root.animTime
-                peakAvg: {
-                    const peaks = root.spectrum.peaks
-                    if (!peaks || peaks.length === 0) return 0
-                    let sum = 0
-                    for (let i = 0; i < peaks.length; i++) sum += peaks[i]
-                    return sum / peaks.length
-                }
+                peakAvg: root.spectrum.peakAvg
             }
         }
     }
@@ -329,14 +323,12 @@ Item {
         command: ["cava", "-p", Qt.resolvedUrl("cava.conf").toString().replace(/^file:\/\//, "")]
         stdout: SplitParser {
             onRead: data => {
-                const frame = Spec.parseCavaLine(data, root.barCount)
-                if (!frame) {
+                const stepped = Spec.stepFromCavaLine(root.spectrum, data, Date.now(), root.lastFrameMs, root.barCount)
+                if (!stepped) {
                     return
                 }
-                const now = Date.now()
-                const dt = root.lastFrameMs > 0 ? Math.max(0.001, Math.min(0.25, (now - root.lastFrameMs) / 1000)) : 1 / 60
-                root.lastFrameMs = now
-                root.spectrum = Spec.stepSpectrum(root.spectrum, frame, dt)
+                root.lastFrameMs = stepped.lastFrameMs
+                root.spectrum = stepped.spectrum
             }
         }
     }
@@ -347,16 +339,7 @@ Item {
         running: root.demoMode
         onTriggered: {
             root.demoPhase += 0.06
-            const bassPulse = 0.55 + 0.45 * Math.max(0, Math.sin(root.demoPhase * 1.4))
-            const frame = new Array(root.barCount)
-            for (let i = 0; i < root.barCount; i++) {
-                const x = i / root.barCount
-                const bassBump = i < 10 ? bassPulse * (1 - i / 14) : 0
-                const midBump = 0.42 * Math.exp(-Math.pow((x - 0.35 - 0.15 * Math.sin(root.demoPhase * 0.7)) * 7, 2))
-                const highBump = 0.36 * Math.exp(-Math.pow((x - 0.72 + 0.12 * Math.cos(root.demoPhase * 0.9)) * 8, 2))
-                const ripple = 0.12 + 0.1 * Math.sin(x * 18 + root.demoPhase * 2.2)
-                frame[i] = Math.max(0, Math.min(1, bassBump + midBump + highBump + ripple))
-            }
+            const frame = Spec.synthesizeDemoFrame(root.demoPhase, root.barCount)
             root.spectrum = Spec.stepSpectrum(root.spectrum, frame, 0.016)
         }
     }
